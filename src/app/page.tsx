@@ -53,26 +53,6 @@ export default function Home() {
         intervalMs={10000}
         onChangeTop={setActive}
       />
-
-      {/* Quick links (non-blocking) */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex gap-3">
-        <Link
-          href="https://nextjs.org/docs"
-          className="rounded-md px-4 py-2 text-sm font-medium bg-slate-900 text-white/95"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Next.js Docs
-        </Link>
-        <Link
-          href="https://tailwindcss.com/docs"
-          className="rounded-md px-4 py-2 text-sm font-medium border border-slate-900/20 bg-white/50 backdrop-blur"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Tailwind Docs
-        </Link>
-      </div>
     </main>
   );
 }
