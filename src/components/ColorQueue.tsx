@@ -37,7 +37,8 @@ function sortColorsInGradientOrder(items: QueueItem[]): QueueItem[] {
 		
 		const max = Math.max(r, g, b);
 		const min = Math.min(r, g, b);
-		let h = 0, s = 0, l = (max + min) / 2;
+		let h = 0, s = 0;
+		const l = (max + min) / 2;
 		
 		if (max !== min) {
 			const d = max - min;
@@ -67,7 +68,10 @@ function sortColorsInGradientOrder(items: QueueItem[]): QueueItem[] {
 			// Tertiary sort by saturation
 			return a.s - b.s;
 		})
-		.map(({ h, s, l, ...item }) => item); // Remove HSL values, keep original item
+		.map(item => ({
+			color: item.color,
+			albumArt: item.albumArt
+		}));
 }
 
 export default function ColorQueue({ queue, intervalMs = 10000, fadeMs = 600, onChangeTop, className }: ColorQueueProps) {

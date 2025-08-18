@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import Vinyl from "@/components/Vinyl";
 import { buildOklchGradient } from "@/lib/color";
 import ColorQueue, { QueueItem } from "@/components/ColorQueue";
