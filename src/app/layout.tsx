@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Sarina } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import { DiscogsCacheProvider } from "@/components/DiscogsCacheProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,6 +21,17 @@ const sarina = Sarina({
   subsets: ["latin"],
 });
 
+const arlon = localFont({
+  src: [
+    {
+      path: "../fonts/Arlon_Thin.ttf",
+      weight: "600",
+      style: "bold",
+    }
+  ],
+  variable: "--font-arlon",
+});
+
 export const metadata: Metadata = {
   title: "WVLength",
   description: "A Next.js app scaffolded with TypeScript and TailwindCSS",
@@ -32,9 +45,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${sarina.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${sarina.variable} ${arlon.variable} antialiased`}
       >
-        {children}
+        <DiscogsCacheProvider>
+          {children}
+        </DiscogsCacheProvider>
       </body>
     </html>
   );

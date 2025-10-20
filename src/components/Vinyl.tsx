@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CSSProperties } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 import { buildOklchGradient, buildOklchGrooveGradient, deriveColorVariants } from "@/lib/color";
 
 export type VinylProps = {
@@ -10,14 +10,40 @@ export type VinylProps = {
 };
 
 export default function Vinyl({ color, albumArt, size = 384, className }: VinylProps) {
+  const [isVisible, setIsVisible] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  
+  // Ensure consistent color generation between server and client
   const { darkCss } = deriveColorVariants(color);
 
+  useEffect(() => {
+    setMounted(true);
+    setIsVisible(true);
+  }, []);
+
   const containerStyle: CSSProperties = { width: size, height: size };
-  const spinStyle: CSSProperties = { animationDuration: "5s" };
-  const centerSize = Math.max(36, Math.round(size * 0.12));
+  const spinStyle: CSSProperties = { animationDuration: "8s" };
+  const centerSize = Math.max(36, Math.round(size * 0.55));
+
+  // Prevent hydration mismatch by not rendering until mounted
+  if (!mounted) {
+    return (
+      <div 
+        className={`relative ${className ?? ""}`} 
+        style={containerStyle}
+      >
+        <div className="absolute inset-0 rounded-full bg-gray-200 animate-pulse"></div>
+      </div>
+    );
+  }
 
   return (
-    <div className={`relative ${className ?? ""}`} style={containerStyle}>
+    <div 
+      className={`relative transition-all duration-1000 ease-out ${
+        isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+      } ${className ?? ""}`} 
+      style={containerStyle}
+    >
       <div className="absolute inset-0 rounded-full animate-spin" style={spinStyle}>
         {/* Disc base gradient */}
         <div

@@ -1,57 +1,49 @@
 "use client";
 
 import Vinyl from "@/components/Vinyl";
-import { buildOklchGradient } from "@/lib/color";
-import ColorQueue, { QueueItem } from "@/components/ColorQueue";
-import { useMemo, useState } from "react";
+import ColorQueue from "@/components/ColorQueue";
+import { QueueItem } from "@/components/SortColors";
+import AlbumColorQueue from "@/components/AlbumColorQueue";
+import AnimatedLogo from "@/components/AnimatedLogo";
+import { useState } from "react";
 
 export default function Home() {
-  const initialQueue: QueueItem[] = useMemo(
-    () => [
-      { color: "#ff8a00" }, // vinyl starts here
-      { color: "#fb923c" }, // orange
-      { color: "#facc15" }, // yellow
-      { color: "#22c55e" }, // green
-      { color: "#60a5fa" }, // blue
-      { color: "#6366f1" }, // indigo
-    ],
-    []
-  );
-
-  const [active, setActive] = useState<QueueItem>(initialQueue[0]);
+  const [active, setActive] = useState<QueueItem | null>(null);
+  const [albumQueue, setAlbumQueue] = useState<QueueItem[]>([]);
 
   return (
-    <main
-      className="min-h-screen size-full flex flex-col relative overflow-hidden"
-      style={{ background: buildOklchGradient(active.color), transition: "background 600ms ease" }}
-    >
-      {/* Header with title and tagline */}
-      <div className="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 z-20 text-center px-6">
-        <h1 className="text-6xl font-sarina text-white mb-4">
-          wvlength
-        </h1>
-        <p className="text-2xl font-sarina text-white">
+    <main className="relative">
+      <AlbumColorQueue 
+        onChangeTop={setActive} 
+        onQueueGenerated={setAlbumQueue}
+      />
+
+      {/* Scroll-based gradient background */}
+      {albumQueue.length > 0 && (
+        <ColorQueue
+          queue={albumQueue}
+          onChangeTop={setActive}
+        />
+      )}
+
+      {/* Fixed vinyl component that stays visible while scrolling */}
+      <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-10" style={{ top: '-15vh' }}>
+        <div className="relative w-96 h-48">
+          <Vinyl size={384} color={active?.color || "#808080"} albumArt={active?.albumArt} />
+        </div>
+      </div>
+
+      {/* Fixed header with animated logo and tagline */}
+      <div className="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-20 text-center px-6">
+        <AnimatedLogo />
+        <p className="text-2xl font-arlon font-extrabold text-white -mt-2">
           Find your frequency.
         </p>
       </div>
 
-      {/* Vinyl Record Sun */}
-      <div className="absolute bottom-1/2 left-1/2 transform -translate-x-1/2 z-10">
-        <div className="relative w-96 h-48">
-          <Vinyl size={384} color={active.color} albumArt={active.albumArt} />
-        </div>
+      {/* Content container with proper height for scrolling */}
+      <div className="relative w-full" style={{ height: `${(albumQueue.length + 1) * 100}vh` }}>
       </div>
-
-      {/* Sky area above vinyl */}
-      <div className="flex-1 min-h-[33vh]"></div>
-
-      {/* Horizontal queue (bars) */}
-      <ColorQueue
-        className="relative z-20 flex-1 flex flex-col w-full"
-        queue={initialQueue}
-        intervalMs={10000}
-        onChangeTop={setActive}
-      />
     </main>
   );
 }
