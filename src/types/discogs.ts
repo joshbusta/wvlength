@@ -107,7 +107,7 @@ export interface DiscogsRelease {
     id: number;
     resource_url: string;
   }>;
-  series: any[];
+  series: unknown[];
   companies: Array<{
     name: string;
     catno: string;
@@ -179,3 +179,4 @@ export interface DiscogsRelease {
     title: string;
   }>;
 }
+

@@ -75,7 +75,7 @@ export async function HEAD() {
     const entries = fs.readdirSync(publicDir).filter((name) => !name.startsWith('.'));
     const isEmpty = entries.length === 0;
     return new NextResponse(null, { status: 204, headers: { 'X-Discogs-Empty': isEmpty ? 'true' : 'false' } });
-  } catch (error) {
+  } catch {
     return new NextResponse(null, { status: 500, headers: { 'X-Discogs-Empty': 'unknown' } });
   }
 }

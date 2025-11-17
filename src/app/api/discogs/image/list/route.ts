@@ -27,7 +27,7 @@ export async function GET() {
     });
 
     return NextResponse.json({ images });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ images: [], error: 'Failed to list images' }, { status: 500 });
   }
 }

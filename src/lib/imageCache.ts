@@ -5,8 +5,6 @@
  * use DiscogsCacheProvider and useDiscogsCache() hook instead.
  */
 
-import { getDiscogsImageUrl } from './discogsCache';
-
 export interface CachedImageResult {
   localPath: string;
   cached: boolean;
@@ -51,7 +49,6 @@ export async function cacheDiscogsImage(
   } catch (error) {
     console.error('Error caching image:', error);
     // Return fallback to original URL if caching fails
-    const localPath = getDiscogsImageUrl(id, 'master');
     return {
       localPath: imageUrl,
       cached: false,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { QueueItem, processColorQueue } from "./SortColors";
+import { QueueItem, processColorQueue } from "@/lib/color/sorting";
 import { buildScrollableGradient } from "@/lib/color";
 
 export type ColorQueueProps = {
@@ -10,7 +10,7 @@ export type ColorQueueProps = {
 	className?: string;
 };
 
-// Main ColorQueue component - now creates a scroll-based gradient
+// Main ColorQueue component - creates a scroll-based gradient
 export default function ColorQueue({ queue, onChangeTop, className }: ColorQueueProps) {
 	const [items, setItems] = useState<QueueItem[]>([]);
 	const [activeColorIndex, setActiveColorIndex] = useState(0);

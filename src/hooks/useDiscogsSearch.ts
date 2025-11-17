@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DiscogsMaster, DiscogsSearchResult } from '@/lib/discogs';
+import { DiscogsMaster, DiscogsSearchResult } from '@/types/discogs';
 import { discogsApi } from '@/lib/discogsApi';
 import { cacheDiscogsImage, shouldCacheImage } from '@/lib/imageCache';
 import { useDiscogsCache } from '@/components/DiscogsCacheProvider';
@@ -116,13 +116,13 @@ export function useDiscogsSearch(albumTitle: string, artistName: string): UseDis
                 console.debug('[Discogs] Fetching master to obtain primary image', { id: candidate.id });
                 const master = await discogsApi.getMaster(candidate.id);
                 setMasterData(master);
-                const primary = master.images?.find((i: any) => i.type === 'primary') || master.images?.[0];
+                const primary = master.images?.find((i) => i.type === 'primary') || master.images?.[0];
                 if (!master.images?.length) {
                   console.debug('[Discogs] No images available on master; skipping', { id: candidate.id });
                 }
                 if (primary?.uri && shouldCacheImage(primary.uri)) {
                   const cached = await cacheDiscogsImage(primary.uri, candidate.id);
-                  addCachedMaster(candidate.id, cached.localPath);
+                  addCachedMaster(candidate.id);
                   console.debug('[Discogs] Cached master image', { id: candidate.id, localPath: cached.localPath });
                   saved = true;
                 } else {

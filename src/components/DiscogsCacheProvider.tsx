@@ -30,9 +30,9 @@ interface DiscogsCacheContextValue {
   existsMaster: (id: number | string) => boolean;
   existsThumb: (id: number | string) => boolean;
   /** Add a newly cached master image to the cache registry */
-  addCachedMaster: (id: number | string, path: string) => void;
+  addCachedMaster: (id: number | string) => void;
   /** Add a newly cached thumbnail to the cache registry */
-  addCachedThumb: (id: number | string, path: string) => void;
+  addCachedThumb: (id: number | string) => void;
   /** Get the local path for a cached image, constructing it if the ID exists */
   getCachedPath: (id: number | string, type: 'master' | 'thumb') => string | null;
 }
@@ -86,7 +86,7 @@ export const DiscogsCacheProvider = ({ children }: { children: React.ReactNode }
   );
 
   // Methods to dynamically add newly cached images
-  const addCachedMaster = useMemo(() => (id: number | string, path: string) => {
+  const addCachedMaster = useMemo(() => (id: number | string) => {
     const idStr = String(id);
     setAvailableMasterIds(prev => {
       if (prev.has(idStr)) return prev;
@@ -96,7 +96,7 @@ export const DiscogsCacheProvider = ({ children }: { children: React.ReactNode }
     });
   }, []);
 
-  const addCachedThumb = useMemo(() => (id: number | string, path: string) => {
+  const addCachedThumb = useMemo(() => (id: number | string) => {
     const idStr = String(id);
     setAvailableThumbIds(prev => {
       if (prev.has(idStr)) return prev;
@@ -107,7 +107,6 @@ export const DiscogsCacheProvider = ({ children }: { children: React.ReactNode }
   }, []);
 
   const getCachedPathHelper = useMemo(() => (id: number | string, type: 'master' | 'thumb'): string | null => {
-    const cacheKey = `${type}_${id}`;
     // Only return path if the ID exists in our cache
     if (type === 'master' && !availableMasterIds.has(String(id))) return null;
     if (type === 'thumb' && !availableThumbIds.has(String(id))) return null;

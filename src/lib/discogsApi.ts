@@ -1,4 +1,4 @@
-import { DiscogsMaster, DiscogsRelease, DiscogsSearchResponse } from './discogs';
+import { DiscogsMaster, DiscogsRelease, DiscogsSearchResponse } from '../types/discogs';
 
 export class DiscogsApiClient {
   private baseUrl: string;

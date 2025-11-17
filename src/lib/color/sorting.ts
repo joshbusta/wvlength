@@ -141,3 +141,4 @@ export function getDisplayBars(items: QueueItem[]): QueueItem[] {
 	}
 	return out;
 }
+

@@ -69,7 +69,7 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
           style={{ width: centerSize, height: centerSize, background: darkCss }}
         >
           {albumArt ? (
-            <Image src={albumArt} alt="Album art" fill sizes={`${centerSize}px`} className="object-cover" />
+            <Image src={albumArt} alt="Album art" fill sizes={`${centerSize}px`} className="object-cover scale-110" />
           ) : null}
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
-import { QueueItem } from '../components/SortColors';
-import { processAlbumImage } from '../lib/colorProcessing';
+import { QueueItem } from '@/lib/color/sorting';
+import { processAlbumImage } from '../lib/albumImageProcessing';
 import { AlbumData } from '../types/album';
 
 export function useAlbumColorProcessing() {

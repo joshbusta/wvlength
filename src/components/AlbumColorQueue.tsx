@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QueueItem } from "./SortColors";
+import { QueueItem } from "@/lib/color/sorting";
 import { AlbumData } from "../types/album";
 import { useAlbumColorProcessing } from "../hooks/useAlbumColorProcessing";
 import { useDiscogsCache } from "./DiscogsCacheProvider";
@@ -15,7 +15,7 @@ interface AlbumColorQueueProps {
 export default function AlbumColorQueue({ onChangeTop, onQueueGenerated }: AlbumColorQueueProps) {
 	console.log('AlbumColorQueue component mounted');
 	const [currentAlbums, setCurrentAlbums] = useState<AlbumData[]>([]);
-	const { colorQueue, isLoading, handleAlbumData } = useAlbumColorProcessing();
+	const { handleAlbumData } = useAlbumColorProcessing();
 	const { loading: cacheLoading, availableMasterIds, cachedImages } = useDiscogsCache();
 
 	// When cache loads, check if we have local images to process

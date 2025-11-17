@@ -2,7 +2,7 @@
 
 import Vinyl from "@/components/Vinyl";
 import ColorQueue from "@/components/ColorQueue";
-import { QueueItem } from "@/components/SortColors";
+import { QueueItem } from "@/lib/color/sorting";
 import AlbumColorQueue from "@/components/AlbumColorQueue";
 import AnimatedLogo from "@/components/AnimatedLogo";
 import { useState } from "react";
