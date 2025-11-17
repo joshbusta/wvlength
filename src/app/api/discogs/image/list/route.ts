@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
-import { getDiscogsCacheDir, getDiscogsImageUrl, extractIdFromFilename } from '@/lib/discogsCache';
+import { serverCache, clientCache, cacheUtils } from '@/features/discogs/services/discogsCache';
 
 export async function GET() {
   try {
-    const publicDir = getDiscogsCacheDir();
+    const publicDir = serverCache.getCacheDir();
 
     if (!fs.existsSync(publicDir)) {
       return NextResponse.json({ images: [] });
@@ -17,12 +17,12 @@ export async function GET() {
       .sort();
 
     const images = entries.map((filename) => {
-      const id = extractIdFromFilename(filename);
-      const isThumb = filename.startsWith('thumb_');
+      const id = cacheUtils.extractId(filename);
+      const isThumb = cacheUtils.isThumbnail(filename);
       return {
         filename,
         id: isThumb ? `thumb_${id}` : id, // Keep thumb_ prefix in ID for consistency
-        path: getDiscogsImageUrl(id, isThumb ? 'thumb' : 'master'),
+        path: clientCache.getImageUrl(id, isThumb ? 'thumb' : 'master'),
       };
     });
 

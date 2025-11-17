@@ -1,35 +1,54 @@
 "use client";
 
-import Vinyl from "@/components/Vinyl";
-import ColorQueue from "@/components/ColorQueue";
-import { QueueItem } from "@/lib/color/sorting";
-import AlbumColorQueue from "@/components/AlbumColorQueue";
-import AnimatedLogo from "@/components/AnimatedLogo";
-import { useState } from "react";
+import Vinyl from "@/features/visualizer/components/Vinyl";
+import ColorQueue from "@/features/visualizer/components/ColorQueue";
+import AnimatedLogo from "@/shared/components/AnimatedLogo";
+import { ErrorPage, getErrorMessage } from "@/shared/components/ErrorMessage";
+import { LoadingSkeleton } from "@/shared/components/LoadingSkeleton";
+import { ProcessingIndicator } from "@/shared/components/ProcessingIndicator";
+import { useAlbums } from "@/features/albums/hooks/useAlbums";
+import { useAlbumColors } from "@/features/albums/hooks/useAlbumColors";
 
 export default function Home() {
-  const [active, setActive] = useState<QueueItem | null>(null);
-  const [albumQueue, setAlbumQueue] = useState<QueueItem[]>([]);
+  // Load albums (cache-first, then Billboard)
+  const { albums, isLoading: isLoadingAlbums, error } = useAlbums();
+  
+  // Process colors from albums
+  const { queue, isProcessing, activeItem, setActiveItem } = useAlbumColors(albums);
+  
+  // Show skeleton loader while albums are loading
+  if (isLoadingAlbums) {
+    return <LoadingSkeleton />;
+  }
+  
+  // Show error state if loading failed
+  if (error) {
+    const errorDetails = getErrorMessage(error);
+    return (
+      <ErrorPage
+        {...errorDetails}
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
 
   return (
     <main className="relative">
-      <AlbumColorQueue 
-        onChangeTop={setActive} 
-        onQueueGenerated={setAlbumQueue}
-      />
-
+      {/* Show processing indicator while colors are being extracted */}
+      {isProcessing && <ProcessingIndicator />}
+      
       {/* Scroll-based gradient background */}
-      {albumQueue.length > 0 && (
+      {queue.length > 0 && (
         <ColorQueue
-          queue={albumQueue}
-          onChangeTop={setActive}
+          queue={queue}
+          onChangeTop={setActiveItem}
         />
       )}
 
       {/* Fixed vinyl component that stays visible while scrolling */}
       <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-10" style={{ top: '-15vh' }}>
         <div className="relative w-96 h-48">
-          <Vinyl size={384} color={active?.color || "#808080"} albumArt={active?.albumArt} />
+          <Vinyl size={384} color={activeItem?.color || "#808080"} albumArt={activeItem?.albumArt} />
         </div>
       </div>
 
@@ -42,7 +61,7 @@ export default function Home() {
       </div>
 
       {/* Content container with proper height for scrolling */}
-      <div className="relative w-full" style={{ height: `${(albumQueue.length + 1) * 100}vh` }}>
+      <div className="relative w-full" style={{ height: `${(queue.length + 1) * 100}vh` }}>
       </div>
     </main>
   );

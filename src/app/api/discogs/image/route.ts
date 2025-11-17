@@ -1,43 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
-import { getDiscogsCacheDir, getDiscogsCacheFilePath, getDiscogsImageUrl } from '@/lib/discogsCache';
+import { serverCache, clientCache } from '@/features/discogs/services/discogsCache';
+import { logger } from '@/shared/utils/logger';
+
+const log = logger.context('DiscogsImageAPI');
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const imageUrl = searchParams.get('url');
   const id = searchParams.get('id');
   
-  console.log('Image cache API called with:', { imageUrl, id });
+  log.debug('Image cache API called', { imageUrl, id });
   
   if (!imageUrl || !id) {
-    console.log('Missing parameters:', { imageUrl, id });
+    log.warn('Missing parameters', { imageUrl, id });
     return NextResponse.json({ error: 'Missing imageUrl or id parameter' }, { status: 400 });
   }
 
   try {
     // Check if image already exists locally
-    const publicDir = getDiscogsCacheDir();
-    const imagePath = getDiscogsCacheFilePath(id);
+    const publicDir = serverCache.getCacheDir();
+    const imagePath = serverCache.getFilePath(id);
     
-    console.log('Checking directory:', publicDir);
-    console.log('Image path:', imagePath);
+    log.debug('Checking cache directory', { publicDir, imagePath });
     
     // Ensure the discogs directory exists
     if (!fs.existsSync(publicDir)) {
-      console.log('Creating directory:', publicDir);
+      log.info('Creating cache directory', { publicDir });
       fs.mkdirSync(publicDir, { recursive: true });
     }
     
     // If image already exists, return the local path
     if (fs.existsSync(imagePath)) {
-      console.log('Image already exists:', imagePath);
+      log.debug('Image already exists in cache', { imagePath });
       return NextResponse.json({ 
-        localPath: getDiscogsImageUrl(id),
+        localPath: clientCache.getImageUrl(id),
         cached: true 
       });
     }
     
-    console.log('Downloading image from:', imageUrl);
+    log.debug('Downloading image', { imageUrl });
     // Download the image from Discogs
     const response = await fetch(imageUrl);
     if (!response.ok) {
@@ -45,19 +47,19 @@ export async function GET(request: NextRequest) {
     }
     
     const imageBuffer = await response.arrayBuffer();
-    console.log('Downloaded image buffer size:', imageBuffer.byteLength);
+    log.debug('Downloaded image buffer', { size: imageBuffer.byteLength });
     
     // Save the image to the local filesystem
     fs.writeFileSync(imagePath, Buffer.from(imageBuffer));
-    console.log('Saved image to:', imagePath);
+    log.info('Saved image to cache', { imagePath });
     
     return NextResponse.json({ 
-      localPath: getDiscogsImageUrl(id),
+      localPath: clientCache.getImageUrl(id),
       cached: false 
     });
     
   } catch (error) {
-    console.error('Error downloading/saving image:', error);
+    log.error('Error downloading/saving image', error);
     return NextResponse.json({ 
       error: 'Failed to download or save image',
       fallbackUrl: imageUrl 
@@ -68,7 +70,7 @@ export async function GET(request: NextRequest) {
 // Lightweight endpoint to report whether the discogs cache directory has any files
 export async function HEAD() {
   try {
-    const publicDir = getDiscogsCacheDir();
+    const publicDir = serverCache.getCacheDir();
     if (!fs.existsSync(publicDir)) {
       return new NextResponse(null, { status: 204, headers: { 'X-Discogs-Empty': 'true' } });
     }
