@@ -42,7 +42,7 @@ export default function Home() {
   return (
     <main className="relative">
       {/* Show processing indicator while colors are being extracted */}
-      {isProcessing && <ProcessingIndicator />}
+      <ProcessingIndicator isVisible={isProcessing} />
       
       {/* Scroll-based gradient background */}
       {queue.length > 0 && (

@@ -35,7 +35,6 @@ export function useScrollPosition({ itemCount, onPositionChange }: UseScrollPosi
 		
 		// Use ref to avoid stale closure and infinite loop issues
 		if (clampedIndex !== lastIndexRef.current) {
-			console.log('📍 Scroll position changed:', lastIndexRef.current, '→', clampedIndex, `(${Math.round(progress * 100)}% through section)`);
 			lastIndexRef.current = clampedIndex;
 			setActiveIndex(clampedIndex);
 			onPositionChange?.(clampedIndex);
@@ -58,4 +57,3 @@ export function useScrollPosition({ itemCount, onPositionChange }: UseScrollPosi
 
 	return activeIndex;
 }
-
