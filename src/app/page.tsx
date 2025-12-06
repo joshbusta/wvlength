@@ -2,6 +2,8 @@
 
 import Vinyl from "@/features/visualizer/components/Vinyl";
 import ColorQueue from "@/features/visualizer/components/ColorQueue";
+import ScrollProgress from "@/features/visualizer/components/ScrollProgress";
+import ScrollSnapPoints from "@/features/visualizer/components/ScrollSnapPoints";
 import AnimatedLogo from "@/shared/components/AnimatedLogo";
 import { ErrorPage, getErrorMessage } from "@/shared/components/ErrorMessage";
 import { LoadingSkeleton } from "@/shared/components/LoadingSkeleton";
@@ -13,8 +15,13 @@ export default function Home() {
   // Load albums (cache-first, then Billboard)
   const { albums, isLoading: isLoadingAlbums, error } = useAlbums();
   
-  // Process colors from albums
+  // Process colors from albums (already sorted by color wheel order)
   const { queue, isProcessing, activeItem, setActiveItem } = useAlbumColors(albums);
+  
+  // Calculate active index for scroll progress indicator by matching color and albumArt
+  const activeIndex = activeItem 
+    ? queue.findIndex(item => item.color === activeItem.color && item.albumArt === activeItem.albumArt) 
+    : 0;
   
   // Show skeleton loader while albums are loading
   if (isLoadingAlbums) {
@@ -48,7 +55,11 @@ export default function Home() {
       {/* Fixed vinyl component that stays visible while scrolling */}
       <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-10" style={{ top: '-15vh' }}>
         <div className="relative w-96 h-48">
-          <Vinyl size={384} color={activeItem?.color || "#808080"} albumArt={activeItem?.albumArt} />
+          <Vinyl 
+            size={384} 
+            color={activeItem?.color || "#808080"} 
+            albumArt={activeItem?.albumArt} 
+          />
         </div>
       </div>
 
@@ -60,9 +71,13 @@ export default function Home() {
         </p>
       </div>
 
-      {/* Content container with proper height for scrolling */}
-      <div className="relative w-full" style={{ height: `${(queue.length + 1) * 100}vh` }}>
-      </div>
+      {/* Scroll progress indicator */}
+      {queue.length > 0 && (
+        <ScrollProgress totalItems={queue.length} activeIndex={activeIndex} />
+      )}
+
+      {/* Snap points for scroll snapping */}
+      <ScrollSnapPoints count={queue.length} />
     </main>
   );
 }

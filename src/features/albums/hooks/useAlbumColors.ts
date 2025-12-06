@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { QueueItem } from '@/shared/lib/color/sorting';
+import { QueueItem, processColorQueue } from '@/shared/lib/color/sorting';
 import { processAlbumImage } from '../services/colorExtraction';
 import { AlbumData } from '../types';
 import { logger } from '@/shared/utils/logger';
@@ -56,12 +56,15 @@ export function useAlbumColors(albums: AlbumData[]): UseAlbumColorsResult {
         
         const queueItems = await Promise.all(processPromises);
         
-        log.info('Generated color queue (parallel processing)', { count: queueItems.length });
-        setQueue(queueItems);
+        // Sort by color wheel order for smooth gradient transitions
+        const sortedQueue = processColorQueue(queueItems);
+        
+        log.info('Generated color queue (parallel processing)', { count: sortedQueue.length });
+        setQueue(sortedQueue);
         
         // Set the first item as active when loading completes
-        if (queueItems.length > 0) {
-          setActiveItem(queueItems[0]);
+        if (sortedQueue.length > 0) {
+          setActiveItem(sortedQueue[0]);
         }
       } catch (error) {
         log.error('Failed to process album colors', error);

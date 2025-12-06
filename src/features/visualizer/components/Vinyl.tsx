@@ -13,13 +13,33 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
   const [isVisible, setIsVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
   
+  // Buffer the display values so we can fade out old vinyl before switching to new
+  const [displayColor, setDisplayColor] = useState(color);
+  const [displayAlbumArt, setDisplayAlbumArt] = useState(albumArt);
+  
   // Ensure consistent color generation between server and client
-  const { darkCss } = deriveColorVariants(color);
+  const { darkCss } = deriveColorVariants(displayColor);
 
   useEffect(() => {
     setMounted(true);
-    setIsVisible(true);
   }, []);
+
+  // Trigger fade transition when color or albumArt changes
+  useEffect(() => {
+    if (!mounted) return;
+    
+    // Fade out current vinyl
+    setIsVisible(false);
+    
+    // Switch to new vinyl during the fade, then fade in
+    const timer = setTimeout(() => {
+      setDisplayColor(color);
+      setDisplayAlbumArt(albumArt);
+      setIsVisible(true);
+    }, 100);
+    
+    return () => clearTimeout(timer);
+  }, [color, albumArt, mounted]);
 
   const containerStyle: CSSProperties = { width: size, height: size };
   const spinStyle: CSSProperties = { animationDuration: "8s" };
@@ -39,8 +59,8 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
 
   return (
     <div 
-      className={`relative transition-all duration-1000 ease-out ${
-        isVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+      className={`relative transition-all duration-200 ease-in-out ${
+        isVisible ? 'opacity-100 scale-100' : 'opacity-20 scale-75'
       } ${className ?? ""}`} 
       style={containerStyle}
     >
@@ -48,13 +68,13 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
         {/* Disc base gradient */}
         <div
           className="absolute inset-0 rounded-full"
-          style={{ background: buildOklchGradient(color) }}
+          style={{ background: buildOklchGradient(displayColor) }}
         ></div>
 
         {/* Grooves overlay with subtle alpha */}
         <div
           className="absolute inset-0 rounded-full opacity-60"
-          style={{ background: buildOklchGrooveGradient(color) }}
+          style={{ background: buildOklchGrooveGradient(displayColor) }}
         ></div>
 
         {/* Vinyl grooves (thicker guide rings) */}
@@ -68,8 +88,8 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden ring-2 ring-black/20"
           style={{ width: centerSize, height: centerSize, background: darkCss }}
         >
-          {albumArt ? (
-            <Image src={albumArt} alt="Album art" fill sizes={`${centerSize}px`} className="object-cover scale-110" />
+          {displayAlbumArt ? (
+            <Image src={displayAlbumArt} alt="Album art" fill sizes={`${centerSize}px`} className="object-cover scale-110" />
           ) : null}
         </div>
       </div>
