@@ -5,6 +5,7 @@
  * use DiscogsCacheProvider and useDiscogsCache() hook instead.
  */
 
+import { clientCache } from './discogsCache';
 import { logger } from '@/shared/utils/logger';
 
 const log = logger.context('ImageCache');
@@ -73,5 +74,23 @@ export function shouldCacheImage(imageUrl: string): boolean {
          (imageUrl.includes('images') || imageUrl.includes('img-a') || imageUrl.includes('i.discogs.com'));
   log.debug('shouldCacheImage check', { imageUrl, result });
   return result;
+}
+
+/**
+ * Checks if an image is already cached by attempting to verify its existence.
+ * This is a client-side check that attempts to HEAD request the local path.
+ * 
+ * @param id - The master/thumb ID to check
+ * @returns Promise that resolves to true if cached, false otherwise
+ */
+export async function isImageCached(id: string | number): Promise<boolean> {
+  try {
+    const localPath = clientCache.getImageUrl(id, 'master');
+    // Use HEAD request to check if the image exists without downloading it
+    const response = await fetch(localPath, { method: 'HEAD' });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 

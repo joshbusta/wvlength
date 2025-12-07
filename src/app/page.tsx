@@ -42,7 +42,7 @@ export default function Home() {
   return (
     <main className="relative">
       {/* Show processing indicator while colors are being extracted */}
-      <ProcessingIndicator isVisible={isProcessing} />
+      {isProcessing && <ProcessingIndicator />}
       
       {/* Scroll-based gradient background */}
       {queue.length > 0 && (
@@ -53,12 +53,13 @@ export default function Home() {
       )}
 
       {/* Fixed vinyl component that stays visible while scrolling */}
-      <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-10" style={{ top: '-15vh' }}>
-        <div className="relative w-96 h-48">
+      <div className="fixed inset-0 pointer-events-none flex items-center z-10 pl-5.5 md:pl-0 md:justify-center -translate-y-15 md:translate-y-0" style={{ top: '-15vh' }}>
+        <div className="relative w-72 h-36 md:w-96 md:h-48">
           <Vinyl 
             size={384} 
             color={activeItem?.color || "#808080"} 
-            albumArt={activeItem?.albumArt} 
+            albumArt={activeItem?.albumArt}
+            className="scale-75 md:scale-100"
           />
         </div>
       </div>

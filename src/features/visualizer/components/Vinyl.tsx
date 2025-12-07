@@ -60,7 +60,7 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
   return (
     <div 
       className={`relative transition-all duration-200 ease-in-out ${
-        isVisible ? 'opacity-100 scale-100' : 'opacity-20 scale-75'
+        isVisible ? 'opacity-100' : 'opacity-20 scale-75'
       } ${className ?? ""}`} 
       style={containerStyle}
     >

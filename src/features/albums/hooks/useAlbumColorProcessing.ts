@@ -20,8 +20,14 @@ export function useAlbumColorProcessing() {
     for (const albumInfo of albums) {
       try {
         log.debug('Processing album info', albumInfo);
-        // Use the full-size artwork if available, otherwise fallback to thumbnail, then default
-        const imageUrl = albumInfo.fullSizeArtwork || albumInfo.masterThumbnail || '/images/albumcover1.png';
+        // Use the full-size artwork if available, otherwise fallback to thumbnail
+        const imageUrl = albumInfo.fullSizeArtwork || albumInfo.masterThumbnail;
+        
+        // Skip albums without artwork
+        if (!imageUrl) {
+          log.warn('Album has no artwork, skipping', { albumName: albumInfo.album.name });
+          continue;
+        }
         
         // Process the album image using the new colorProcessing module
         const result = await processAlbumImage({
@@ -37,11 +43,8 @@ export function useAlbumColorProcessing() {
         });
       } catch (error) {
         log.error('Failed to process album', { albumName: albumInfo.album.name, error });
-        // Fallback to a default color if processing fails
-        queueItems.push({
-          color: '#808080',
-          albumArt: '/images/albumcover1.png'
-        });
+        // Skip albums that fail to process
+        log.warn('Skipping album due to processing error', { albumName: albumInfo.album.name });
       }
     }
     

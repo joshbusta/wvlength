@@ -36,11 +36,15 @@ export function useAlbumColors(albums: AlbumData[]): UseAlbumColorsResult {
       
       try {
         // Process all albums in parallel for 3-5x performance improvement
-        const processPromises = albums.map(async (albumData) => {
-          // Use the full-size artwork if available, otherwise fallback to thumbnail, then default
-          const imageUrl = albumData.fullSizeArtwork 
-            || albumData.masterThumbnail 
-            || '/images/albumcover1.png';
+        const processPromises = albums.map(async (albumData): Promise<QueueItem | null> => {
+          // Use the full-size artwork if available, otherwise fallback to thumbnail
+          const imageUrl = albumData.fullSizeArtwork || albumData.masterThumbnail;
+          
+          // Skip albums without artwork
+          if (!imageUrl) {
+            log.warn('Album has no artwork, skipping', { albumName: albumData.album.name });
+            return null;
+          }
           
           const result = await processAlbumImage({
             imageUrl,
@@ -51,10 +55,10 @@ export function useAlbumColors(albums: AlbumData[]): UseAlbumColorsResult {
           return {
             color: result.color,
             albumArt: result.imageUrl
-          };
+          } as QueueItem;
         });
         
-        const queueItems = await Promise.all(processPromises);
+        const queueItems = (await Promise.all(processPromises)).filter((item): item is QueueItem => item !== null);
         
         // Sort by color wheel order for smooth gradient transitions
         const sortedQueue = processColorQueue(queueItems);

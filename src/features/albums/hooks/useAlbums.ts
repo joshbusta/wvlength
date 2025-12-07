@@ -28,14 +28,17 @@ export function useAlbums(): UseAlbumsResult {
   // Try to load from cache first
   const { loading: cacheLoading, availableMasterIds, cachedImages } = useDiscogsCache();
   
-  // Fallback to Billboard albums
+  // Determine if we should fetch Billboard albums (only when cache is empty)
+  const hasCachedImages = availableMasterIds.size > 0;
+  const shouldFetchBillboard = !cacheLoading && !hasCachedImages;
+  
+  // Fallback to Billboard albums (only enabled when cache is empty)
   const { 
     albums: billboardAlbums, 
     loading: isBillboardLoading 
-  } = useBillboardAlbums(10);
+  } = useBillboardAlbums(10, shouldFetchBillboard);
   
   // Determine which source to use
-  const hasCachedImages = availableMasterIds.size > 0;
   const usingCache = !cacheLoading && hasCachedImages;
   const usingBillboard = !usingCache && !isBillboardLoading && billboardAlbums.length > 0;
   

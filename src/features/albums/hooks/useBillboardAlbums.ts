@@ -15,9 +15,10 @@ export interface UseBillboardAlbumsResult {
 /**
  * Hook to fetch Billboard 200 top albums with fallback to sample data
  * @param limit - Number of albums to fetch (default: 10)
+ * @param enabled - Whether to fetch albums (default: true). Set to false to skip fetching.
  * @returns Object containing albums, loading state, error state, and refetch function
  */
-export function useBillboardAlbums(limit: number = 10): UseBillboardAlbumsResult {
+export function useBillboardAlbums(limit: number = 10, enabled: boolean = true): UseBillboardAlbumsResult {
   const [albums, setAlbums] = useState<Album[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,10 +46,15 @@ export function useBillboardAlbums(limit: number = 10): UseBillboardAlbumsResult
   }, [fetchAlbums]);
 
   useEffect(() => {
+    if (!enabled) {
+      log.debug('Billboard fetch disabled (cache available)');
+      return;
+    }
     if (didFetchRef.current) return; // strict-mode guard
     didFetchRef.current = true;
+    log.info('Billboard fetch enabled (cache empty)');
     fetchAlbums();
-  }, [fetchAlbums]);
+  }, [fetchAlbums, enabled]);
 
   return {
     albums,
