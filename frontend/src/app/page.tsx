@@ -65,9 +65,9 @@ export default function Home() {
       </div>
 
       {/* Fixed header with animated logo and tagline */}
-      <div className="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-20 text-center px-6">
+      <div className="pointer-events-none fixed top-6 left-1/2 -translate-x-1/2 z-20 text-center px-6">
         <AnimatedLogo />
-        <p className="text-2xl font-arlon font-extrabold text-white -mt-2">
+        <p className="text-2xl font-arlon font-extrabold text-white -mt-4">
           Find your frequency.
         </p>
       </div>

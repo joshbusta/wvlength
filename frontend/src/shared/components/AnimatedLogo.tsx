@@ -92,7 +92,7 @@ const AnimatedLogo: React.FC = () => {
           />
         </g>
         
-        {/* Cursive "length" text */}
+        {/* "Length" text */}
         <text
           x="1800"
           y="90"
