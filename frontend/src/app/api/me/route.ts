@@ -1,10 +1,21 @@
-import { auth } from "@/auth";
+import { getCurrentUser } from "@/features/auth/getCurrentUser";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user) {
+  const user = await getCurrentUser();
+
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ user: session.user });
+  return NextResponse.json({ 
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      image: user.image,
+      username: user.username,
+      bio: user.bio,
+      createdAt: user.createdAt,
+    },
+  });
 }

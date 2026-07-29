@@ -5,6 +5,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { DiscogsCacheProvider } from "@/features/discogs/components/DiscogsCacheProvider";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
+import { SiteHeader } from "@/shared/components/SiteHeader";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,6 +51,7 @@ export default function RootLayout({
       >
         <ErrorBoundary>
           <DiscogsCacheProvider>
+            <SiteHeader />
             {children}
           </DiscogsCacheProvider>
         </ErrorBoundary>
