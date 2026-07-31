@@ -1,8 +1,10 @@
-export default function SearchPage() {
-    return (
-      <main className="min-h-screen px-6 pt-20">
-        <h1>Search</h1>
-        <p>Album search coming next.</p>
-      </main>
-    );
-  }
+import { AlbumSearch } from "@/features/albums/components/AlbumSearch";
+
+export default async function SearchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q = "" } = await searchParams;
+  return <AlbumSearch initialQuery={q} />;
+}
