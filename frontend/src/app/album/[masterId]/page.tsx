@@ -5,7 +5,11 @@ import {
   getDiscogsMaster,
   DiscogsMasterError,
 } from "@/features/discogs/services/getDiscogsMaster";
+import { ensureAlbumCached } from "@/features/albums/services/ensureAlbumCached";
+import { primaryArtist, primaryArtwork } from "@/features/discogs/services/masterFields";
+import { logger } from "@/shared/utils/logger";
 
+const log = logger.context("AlbumPage");
 type Props = {
   params: Promise<{ masterId: string }>;
 };
@@ -38,13 +42,15 @@ export default async function AlbumPage({ params }: Props) {
     throw err;
   }
 
-  const artist =
-    master.artists?.map((a) => a.name).filter(Boolean).join(", ") ||
-    "Unknown artist";
-  const artwork =
-    master.images?.find((image) => image.type === "primary")?.uri ??
-    master.images?.[0]?.uri ??
-    null;
+  let album = null;
+  try {
+    album = await ensureAlbumCached(master)
+  } catch (err) {
+    log.warn("Failed to cache album", { masterId: master.id, erro: err });
+    }
+
+  const artist = primaryArtist(master);
+  const artwork = primaryArtwork(master);
   const tracks = (master.tracklist ?? [])
     .filter((track) => track.type_ !== "heading")
     .slice(0, 12);

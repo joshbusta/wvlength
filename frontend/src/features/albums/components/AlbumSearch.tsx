@@ -21,7 +21,7 @@ export function AlbumSearch({ initialQuery = "" }: { initialQuery?: string }) {
 
       {loading && <p>Searching…</p>}
       {error && <p>{error}</p>}
-      {!loading && !error && query.trim().length >= 2 && results.length === 0 && (
+      {!loading && !error && query.trim().length >= 3 && results.length === 0 && (
         <p>No albums found.</p>
       )}
 
