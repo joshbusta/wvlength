@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/db";
 import { getDiscogsMaster, DiscogsMasterError } from "@/features/discogs/services/getDiscogsMaster";
 import { ensureAlbumCached } from "@/features/albums/services/ensureAlbumCached";
+import { serializeReview } from "@/features/reviews/serialize";
+import { getCurrentUser } from "@/features/auth/getCurrentUser";
 
 type Params = { params: Promise<{ masterId: string }> };
 
@@ -23,6 +25,33 @@ function serializeAlbum(album: {
     };
 }
 
+async function buildAlbumResponse(album: {
+    id: string;
+    discogsMasterId: number;
+    title: string;
+    artist: string;
+    artworkUrl: string | null;
+    cachedAt: Date;
+}) {
+    const user = await getCurrentUser();
+
+    const reviews = await prisma.review.findMany({
+        where: { albumId: album.id },
+        orderBy: {createdAt: "desc" },
+        include: {
+            user: { select: { id: true, username: true, image: true } },
+        },
+    });
+
+    const myReview = user ? reviews.find((review) => review.userId === user.id) ?? null : null;
+
+    return {
+        album: serializeAlbum(album),
+        reviews: reviews.map(serializeReview),
+        myReview: myReview ? serializeReview(myReview) : null,
+    };
+}
+
 export async function GET(_req: Request, { params }: Params) {
     const {masterId: raw } = await params;
     const masterId = Number(raw);
@@ -39,20 +68,14 @@ export async function GET(_req: Request, { params }: Params) {
     });
 
     if (existing) {
-        return NextResponse.json({
-            album: serializeAlbum(existing),
-            reviews: [],
-        });
+        return NextResponse.json(await buildAlbumResponse(existing));
     }
 
     try {
         const master = await getDiscogsMaster(masterId);
         const album = await ensureAlbumCached(master);
 
-        return NextResponse.json({
-            album: serializeAlbum(album),
-            reviews: [],
-        });
+        return NextResponse.json(await buildAlbumResponse(album));
     } catch(err) {
         if (err instanceof DiscogsMasterError && err.status === 404) {
             return NextResponse.json({ error: "Album not found"}, { status: 404});

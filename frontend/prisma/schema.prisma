@@ -86,8 +86,8 @@ model Review {
   id        String   @id @default(cuid())
   userId    String
   albumId   String
-  rating    Int
-  body      String   @db.Text
+  rating    Int?
+  body      String?   @db.Text
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
