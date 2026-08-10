@@ -19,3 +19,5 @@ export function serializeReview(review: {
         },
     };
 }
+
+export type SerializedReview = ReturnType<typeof serializeReview>;

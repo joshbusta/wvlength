@@ -8,6 +8,12 @@ import {
 import { ensureAlbumCached } from "@/features/albums/services/ensureAlbumCached";
 import { primaryArtist, primaryArtwork } from "@/features/discogs/services/masterFields";
 import { logger } from "@/shared/utils/logger";
+import { prisma } from "@/shared/lib/db";
+import { getCurrentUser } from "@/features/auth/getCurrentUser";
+import { serializeReview, SerializedReview } from "@/features/reviews/serialize";
+import { ReviewList } from "@/features/reviews/components/ReviewList";
+import { ReviewForm } from "@/features/reviews/components/ReviewForm";
+import { signIn } from "@/auth";
 
 const log = logger.context("AlbumPage");
 type Props = {
@@ -48,6 +54,23 @@ export default async function AlbumPage({ params }: Props) {
   } catch (err) {
     log.warn("Failed to cache album", { masterId: master.id, erro: err });
     }
+  const user = await getCurrentUser();
+  let reviews: SerializedReview[] = [];
+  let myReview: SerializedReview | null = null;
+  
+  // Query only runs if album exists
+  if (album) {
+    const rows = await prisma.review.findMany({
+      where: { albumId: album.id },
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { id: true, username: true, image: true } },
+      },
+    });
+
+    reviews = rows.map(serializeReview);
+    myReview = user ? reviews.find((review) => review.user.id === user.id) ?? null : null;
+  }
 
   const artist = primaryArtist(master);
   const artwork = primaryArtwork(master);
@@ -126,7 +149,29 @@ export default async function AlbumPage({ params }: Props) {
 
       <section className="mt-10">
         <h2 className="text-xl font-semibold">Reviews</h2>
-        <p className="mt-2 opacity-70">No reviews yet.</p>
+        <div className="mt-4">
+        <ReviewForm
+          masterId={masterId}
+          myReview={myReview}
+          isSignedIn={!!user}
+          signInSlot={
+            <form
+              action={async () => {
+                "use server";
+                await signIn("google", {
+                  redirectTo: `/album/${masterId}`,
+                });
+              }}
+            >
+              <button type="submit">Log in</button>
+            </form>
+          }
+        />
+        </div>
+
+        <div className="mt-8">
+        <ReviewList reviews={reviews} />
+        </div>
       </section>
     </main>
   );
