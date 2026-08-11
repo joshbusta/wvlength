@@ -39,7 +39,72 @@ async function main() {
   }
 
   console.log(" Seeded albums");
-
+  const albumByMaster = Object.fromEntries(
+    (
+      await Promise.all(
+        albums.map((a) =>
+          prisma.album.findUniqueOrThrow({
+            where: { discogsMasterId: a.discogsMasterId },
+          }),
+        ),
+      )
+    ).map((album) => [album.discogsMasterId, album]),
+  );
+  const demoUser = await prisma.user.upsert({
+    where: { email: "demo@wvlength.local" },
+    update: {
+      name: "Demo Listener",
+      username: "demolistener",
+      bio: "Seed account for local review UI.",
+    },
+    create: {
+      email: "demo@wvlength.local",
+      name: "Demo Listener",
+      username: "demolistener",
+      bio: "Seed account for local review UI.",
+    },
+  });
+  const thriller = albumByMaster[8883];
+  const other = albumByMaster[4253262];
+  // Full review
+  await prisma.review.upsert({
+    where: {
+      userId_albumId: {
+        userId: demoUser.id,
+        albumId: thriller.id,
+      },
+    },
+    update: {
+      rating: 9,
+      body: "Still the blueprint. Every track earns its spot.",
+    },
+    create: {
+      userId: demoUser.id,
+      albumId: thriller.id,
+      rating: 9,
+      body: "Still the blueprint. Every track earns its spot.",
+    },
+  });
+  // “Listened” marker — empty rating + body (your product choice)
+  await prisma.review.upsert({
+    where: {
+      userId_albumId: {
+        userId: demoUser.id,
+        albumId: other.id,
+      },
+    },
+    update: {
+      rating: null,
+      body: null,
+    },
+    create: {
+      userId: demoUser.id,
+      albumId: other.id,
+      rating: null,
+      body: null,
+    },
+  });
+  console.log("Seeded albums, demo user, and reviews");
   await prisma.$disconnect();
 }
 

@@ -49,11 +49,6 @@ export function ReviewForm({
         const ratingValue = rating === "" ? null: Number(rating);
         const bodyValue = body.trim() === "" ? null: body.trim();
 
-        if (ratingValue === null && bodyValue === null) {
-            setError("Add a rating and/or review text.");
-            return;
-        }
-
         if (ratingValue !== null && (ratingValue < 1 || ratingValue > 10)) {
             setError("Rating must be between 1 and 10.");
             return;

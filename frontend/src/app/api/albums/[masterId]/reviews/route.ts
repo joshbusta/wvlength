@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: Params) {
     const masterId = Number(raw);
 
     if (!Number.isInteger(masterId) || masterId <= 0) {
-        return NextResponse.json({ erro: "Invalid Master ID"}, { status: 400});
+        return NextResponse.json({ error: "Invalid Master ID"}, { status: 400});
     }
 
     const user = await getCurrentUser();
