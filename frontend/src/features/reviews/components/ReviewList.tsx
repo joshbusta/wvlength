@@ -1,4 +1,5 @@
 import type { SerializedReview } from "@/features/reviews/serialize";
+import Link from "next/link";
 
 type Props = {
     reviews: SerializedReview[];
@@ -23,7 +24,13 @@ export function ReviewList({ reviews }: Props) {
             <li key={review.id}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="opacity-70">
-                  {review.user.username ?? "Anonymous"}
+                  {review.user.username ? (
+                    <Link href={`/profile/${review.user.username}`} className="hover:underline">
+                      {review.user.username}
+                    </Link>
+                  ) : (
+                    "Anonymous"
+                  )}
                   {review.rating != null ? ` · ${review.rating}/10` : ""}
                 </span>
                 <time className="shrink-0 opacity-50" dateTime={review.createdAt}>
