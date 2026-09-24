@@ -22,7 +22,7 @@ export function EditProfileForm({
 
     useEffect(() => {
         setUsername(initialUsername);
-        setBio(bio ?? "");
+        setBio(initialBio ?? "");
     }, [initialUsername, bio]);
 
     function cancel() {
@@ -132,7 +132,7 @@ export function EditProfileForm({
                 <textarea
                     id="bio"
                     value={bio}
-                    onChange={(e) => setBio(e.target.value.toLowerCase())}
+                    onChange={(e) => setBio(e.target.value)}
                     disabled={pending}
                     rows={3}
                     maxLength={500}
