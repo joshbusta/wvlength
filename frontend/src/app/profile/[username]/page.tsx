@@ -5,6 +5,7 @@ import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";
 import { serializeProfileReview } from "@/features/profile/serialize";
 import { ProfileReviewList } from "@/features/profile/components/ProfileReviewList";
+import { EditProfileForm } from "@/features/profile/components/EditProfileForm";
 
 type Props = {
     params: Promise<{ username: string }>;
@@ -67,7 +68,10 @@ export default async function PublicProfilePage({ params }: Props) {
                         {profileUser.bio ?? "No bio yet."}
                     </p>
                     {isOwner ? (
-                        <p className="mt-2 text-sm opacity-50">Edit profile</p>
+                        <EditProfileForm
+                            username={profileUser.username}
+                            bio={profileUser.bio}
+                        />
                     ) : null}
                 </div>
             </header>

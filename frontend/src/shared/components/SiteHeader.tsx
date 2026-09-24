@@ -3,6 +3,7 @@ import { auth, signIn, signOut } from "@/auth";
 
 export async function SiteHeader() {
   const session = await auth();
+  const username = session?.user?.username;
 
   return (
     <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-4 py-3">
@@ -13,7 +14,9 @@ export async function SiteHeader() {
 
         {session?.user ? (
           <>
-            <Link href="/profile">Profile</Link>
+            <Link href="/profile" className="hover:underline">
+            {username ? `${username}` : "Profile"}
+            </Link>
             <form
               action={async () => {
                 "use server";
@@ -27,7 +30,7 @@ export async function SiteHeader() {
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: "/" });
+              await signIn("google", { redirectTo: "/profile" });
             }}
           >
             <button type="submit">Log in</button>
