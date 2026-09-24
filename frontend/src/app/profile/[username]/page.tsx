@@ -1,5 +1,3 @@
-import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";

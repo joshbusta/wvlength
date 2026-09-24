@@ -1,5 +1,3 @@
-import { DiscogsMasterError } from "../discogs/services/getDiscogsMaster";
-
 export function serializeProfileReview(review: {
     id: string;
     rating: number | null;

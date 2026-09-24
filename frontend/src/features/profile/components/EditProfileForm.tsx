@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { profileUpdateSchema, RESERVED_USERNAMES } from "../schemas";
+import { profileUpdateSchema} from "../schemas";
 
 type Props = {
     username: string;

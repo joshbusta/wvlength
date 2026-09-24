@@ -45,13 +45,6 @@ async function assignUsername(userId: string, email: string | null | undefined) 
     
 }
 
-
-function placeholderUsername(email: string | null | undefined) {
-    const local = email?.split("@")[0]?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "user";
-
-    return `${local.slice(0, 20)}`;
-}
-
 export async function getCurrentUser() {
     const session = await auth();
     if (!session?.user?.id) return null;
