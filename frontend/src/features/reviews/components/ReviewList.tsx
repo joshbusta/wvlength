@@ -13,6 +13,16 @@ function formatDate(iso: string) {
     });
 }
 
+function listenTypeLabel(isFirstListen: boolean) {
+    return isFirstListen ? "First listen" : "Repeat";
+}
+
+function reviewSummary(review: SerializedReview) {
+    if (review.rating != null) return `${review.rating}/10`;
+    if (review.body) return null;
+    return "Listened";
+}
+
 export function ReviewList({ reviews }: Props) {
     if (reviews.length == 0) {
         return <p className="mt-2 opacity-70"> No reviews yet.</p>;
@@ -31,7 +41,8 @@ export function ReviewList({ reviews }: Props) {
                   ) : (
                     "Anonymous"
                   )}
-                  {review.rating != null ? ` · ${review.rating}/10` : ""}
+                  {` · ${listenTypeLabel(review.isFirstListen)}`}
+                  {reviewSummary(review) ? ` · ${reviewSummary(review)}` : ""}
                 </span>
                 <time className="shrink-0 opacity-50" dateTime={review.createdAt}>
                   {formatDate(review.createdAt)}

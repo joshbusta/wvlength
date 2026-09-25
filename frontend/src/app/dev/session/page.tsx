@@ -1,7 +1,11 @@
 import { auth, signIn, signOut } from "@/auth";
 import { MeProbe } from "./MeProbe";
+import { notFound } from "next/navigation";
 
 export default async function DevSessionPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
   const session = await auth();
 
   return (

@@ -75,6 +75,7 @@ export async function POST(req: Request, { params }: Params) {
                 albumId: album.id,
                 rating: parsed.data.rating,
                 body: parsed.data.body,
+                isFirstListen: parsed.data.isFirstListen ?? true,
             },
             include: {
                 user: { select: { id: true, username: true, image: true } },
