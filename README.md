@@ -175,9 +175,9 @@ The Next.js app is deployed from the **`frontend`** directory.
 
    Keep `http://localhost:3000/api/auth/callback/google` for local development.
 
-5. **Discogs image cache on Vercel**
+5. **Discogs album art**
 
-   Local dev writes album art under `public/discogs/`. On Vercel, the filesystem is ephemeral, so `/api/discogs/image` returns the remote Discogs URL (`useRemote: true`) instead of caching to disk; `/api/discogs/image/list` returns an empty list. Local behavior is unchanged when `VERCEL` is unset.
+   Committed artwork under `frontend/public/discogs/` is served as local `/discogs/...` paths so color extraction can run without Discogs CDN CORS issues. The image cache API (`/api/discogs/image` and `/api/discogs/image/list`) reads and writes that directory the same way in all environments.
 
 ## Testing
 

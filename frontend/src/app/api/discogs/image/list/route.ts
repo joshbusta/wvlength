@@ -3,10 +3,6 @@ import fs from 'fs';
 import { serverCache, clientCache, cacheUtils } from '@/features/discogs/services/discogsCache';
 
 export async function GET() {
-  if (process.env.VERCEL) {
-    return NextResponse.json({ images: [] });
-  }
-
   try {
     const publicDir = serverCache.getCacheDir();
 

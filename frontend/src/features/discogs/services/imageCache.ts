@@ -11,13 +11,9 @@ import { logger } from '@/shared/utils/logger';
 const log = logger.context('ImageCache');
 
 export interface CachedImageResult {
-  /** Local `/discogs/...` path when cached on disk; on Vercel, same as `remoteUrl`. */
   localPath: string;
   cached: boolean;
   fallbackUrl?: string;
-  /** Set when the API skipped filesystem cache (Vercel); load this URL directly. */
-  remoteUrl?: string;
-  useRemote?: boolean;
 }
 
 /**
@@ -52,18 +48,8 @@ export async function cacheDiscogsImage(
       throw new Error(errorData.error || 'Failed to cache image');
     }
     
-    const result = (await response.json()) as CachedImageResult;
+    const result = await response.json();
     log.debug('Cache result', result);
-
-    if (result.useRemote && result.remoteUrl) {
-      return {
-        localPath: result.remoteUrl,
-        remoteUrl: result.remoteUrl,
-        useRemote: true,
-        cached: false,
-      };
-    }
-
     return result;
   } catch (error) {
     log.error('Error caching image', error);
