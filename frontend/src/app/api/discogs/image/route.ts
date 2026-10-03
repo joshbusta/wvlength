@@ -17,6 +17,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Missing imageUrl or id parameter' }, { status: 400 });
   }
 
+  // Vercel serverless has no persistent disk under public/discogs — use the remote URL on the client.
+  if (process.env.VERCEL) {
+    return NextResponse.json({
+      localPath: imageUrl,
+      remoteUrl: imageUrl,
+      useRemote: true,
+      cached: false,
+    });
+  }
+
   try {
     // Check if image already exists locally
     const publicDir = serverCache.getCacheDir();
@@ -69,6 +79,10 @@ export async function GET(request: NextRequest) {
 
 // Lightweight endpoint to report whether the discogs cache directory has any files
 export async function HEAD() {
+  if (process.env.VERCEL) {
+    return new NextResponse(null, { status: 204, headers: { 'X-Discogs-Empty': 'true' } });
+  }
+
   try {
     const publicDir = serverCache.getCacheDir();
     if (!fs.existsSync(publicDir)) {

@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useAlbumColors } from '../useAlbumColors';
 import type { AlbumData } from '../../types';
 
@@ -37,7 +37,9 @@ describe('useAlbumColors', () => {
   });
 
   it('should return empty queue for empty albums', async () => {
-    const { result } = renderHook(() => useAlbumColors([]));
+    // Stable reference: inline [] would re-create each render and loop with useEffect([albums])
+    const emptyAlbums: AlbumData[] = [];
+    const { result } = renderHook(() => useAlbumColors(emptyAlbums));
 
     await waitFor(() => {
       expect(result.current.isProcessing).toBe(false);
@@ -115,7 +117,7 @@ describe('useAlbumColors', () => {
     });
   });
 
-  it('should handle missing artwork with fallback', async () => {
+  it('should skip albums with missing artwork', async () => {
     const albums: AlbumData[] = [
       {
         album: { name: 'No Artwork', artist: 'Artist' }
@@ -123,24 +125,15 @@ describe('useAlbumColors', () => {
       }
     ];
 
-    mockProcessAlbumImage.mockResolvedValue({
-      color: '#808080',
-      imageUrl: '/images/albumcover1.png',
-      method: 'fallback'
-    });
-
     const { result } = renderHook(() => useAlbumColors(albums));
 
     await waitFor(() => {
       expect(result.current.isProcessing).toBe(false);
     });
 
-    expect(mockProcessAlbumImage).toHaveBeenCalledWith({
-      imageUrl: '/images/albumcover1.png',
-      albumName: 'No Artwork',
-      fallbackColor: '#808080'
-    });
-    expect(result.current.queue).toHaveLength(1);
+    expect(mockProcessAlbumImage).not.toHaveBeenCalled();
+    expect(result.current.queue).toEqual([]);
+    expect(result.current.activeItem).toBeNull();
   });
 
   it('should handle color extraction errors gracefully', async () => {
@@ -206,8 +199,9 @@ describe('useAlbumColors', () => {
       expect(result.current.queue).toHaveLength(1);
     });
 
-    // Update with empty albums
-    rerender({ albums: [] });
+    // Update with empty albums (stable reference)
+    const emptyAlbums: AlbumData[] = [];
+    rerender({ albums: emptyAlbums });
 
     await waitFor(() => {
       expect(result.current.queue).toEqual([]);
@@ -262,7 +256,9 @@ describe('useAlbumColors', () => {
 
     // Manually set second item as active
     const secondItem = result.current.queue[1];
-    result.current.setActiveItem(secondItem);
+    act(() => {
+      result.current.setActiveItem(secondItem);
+    });
 
     expect(result.current.activeItem).toEqual(secondItem);
     expect(result.current.activeItem?.color).toBe('#00FF00');

@@ -7,7 +7,7 @@ export function PageLoading () {
                 <div className="flex-1 space-y-3">
                     <div className="h-6 w-3/4 max-w-md animate-pulse rounded bg-neutral-700" />
                     <div className="h-4 w-1/2 max-w-sm animate-pulse rounded bg-neutral-800" />
-                    <div className="h-4 w-2/3 max-w-sm animate pulse rounded bg-neutral-800" />
+                    <div className="h-4 w-2/3 max-w-sm animate-pulse rounded bg-neutral-800" />
                 </div>
             </div>
         </main>

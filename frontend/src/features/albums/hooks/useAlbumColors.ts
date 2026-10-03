@@ -27,8 +27,8 @@ export function useAlbumColors(albums: AlbumData[]): UseAlbumColorsResult {
   useEffect(() => {
     async function processColors() {
       if (albums.length === 0) {
-        setQueue([]);
-        setActiveItem(null);
+        setQueue((q) => (q.length === 0 ? q : []));
+        setActiveItem((a) => (a === null ? a : null));
         return;
       }
       

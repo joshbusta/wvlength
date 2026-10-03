@@ -1,200 +1,206 @@
-# 🎵 wvlength
+# wvlength
 
-An immersive music visualization application that transforms album artwork into dynamic color experiences. Discover trending albums through a unique scroll-based interface where dominant colors from album covers create flowing gradients synchronized with a vinyl record animation.
+An immersive music visualization app that turns album artwork into dynamic color experiences — plus Google sign-in, profiles, and album reviews backed by Postgres (Neon) and Discogs metadata.
 
-## ✨ Features
+## Features
 
-- **Dynamic Color Extraction**: Automatically extracts dominant colors from album artwork
-- **Scroll-Based Visualization**: Smooth gradient transitions as you scroll through albums
-- **Vinyl Animation**: Interactive vinyl record that responds to album colors
-- **Cache-First Architecture**: Intelligent data loading with Discogs cache fallback to Billboard API
-- **Performance Optimized**: Parallel image processing and color caching for fast loading
-- **Rate Limiting**: Built-in API rate limiting to prevent abuse
-- **Error Handling**: Comprehensive error handling with user-friendly messages and retry logic
-- **Type-Safe**: Full TypeScript implementation with Zod validation
-- **Tested**: Comprehensive test coverage with Vitest
+- **Dynamic color extraction** from album artwork with scroll-synced gradients and vinyl animation
+- **Discogs integration** for search and master/release metadata (proxy + optional consumer keys)
+- **Auth.js (NextAuth v5)** Google OAuth with database sessions (Prisma adapter)
+- **Profiles** with usernames and bios (`/profile/[username]`, `/api/me`)
+- **Reviews** — listen logs and optional 1–10 ratings on Discogs masters
+- **Prisma + Neon** for users, sessions, albums cache, and reviews
+- **Type-safe** TypeScript + Zod validation; **Vitest** unit tests
 
-## 🚀 Getting Started
+## Prerequisites
 
-### Prerequisites
+- Node.js 18+
+- npm (or yarn / pnpm / bun)
+- A [Neon](https://neon.tech) (or other Postgres) database
+- Google OAuth credentials ([Google Cloud Console](https://console.cloud.google.com/))
+- Discogs API credentials (optional; improves rate limits)
 
-- Node.js 18+ 
-- npm, yarn, pnpm, or bun
-- Discogs API credentials (optional, for Billboard fallback)
+## Getting started
 
-### Installation
+The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts from there.
 
-1. **Clone the repository**
+1. **Clone and enter the app**
+
    ```bash
    git clone <repository-url>
-   cd wvlength
+   cd wvlength/frontend
    ```
 
 2. **Install dependencies**
+
    ```bash
    npm install
    ```
 
-3. **Set up environment variables**
-   
-   Create a `.env.local` file in the root directory:
-   ```env
-   # Discogs API Credentials (optional)
-   DISCOGS_CONSUMER_KEY=your_consumer_key_here
-   DISCOGS_CONSUMER_SECRET=your_consumer_secret_here
+   `postinstall` runs `prisma generate`.
+
+3. **Configure environment**
+
+   Copy the example file and fill in values:
+
+   ```bash
+   cp .env.example .env.local
    ```
 
-   See `.env.example` for all available options.
+   Required variables (see [`frontend/.env.example`](frontend/.env.example)):
 
-4. **Run the development server**
+   | Variable | Purpose |
+   |----------|---------|
+   | `DATABASE_URL` | Neon/Postgres connection string |
+   | `AUTH_SECRET` | Auth.js secret (`openssl rand -base64 32`) |
+   | `AUTH_GOOGLE_ID` | Google OAuth client ID |
+   | `AUTH_GOOGLE_SECRET` | Google OAuth client secret |
+   | `DISCOGS_CONSUMER_KEY` | Optional Discogs key |
+   | `DISCOGS_CONSUMER_SECRET` | Optional Discogs secret |
+
+   For Google OAuth, add authorized redirect URI:
+
+   `http://localhost:3000/api/auth/callback/google`
+
+4. **Apply database migrations**
+
+   ```bash
+   npm run db:migrate
+   ```
+
+5. **Start the dev server**
+
    ```bash
    npm run dev
    ```
 
-5. **Open your browser**
-   
-   Navigate to [http://localhost:3000](http://localhost:3000)
+   Open [http://localhost:3000](http://localhost:3000).
 
-## 📁 Project Structure
+## Auth, profiles, and reviews
+
+- **Sign-in**: Auth.js with Google; sessions stored in Postgres via the Prisma adapter (`frontend/src/auth.ts`).
+- **Current user**: `GET` / `PATCH` [`/api/me`](docs/API.md) — username (3–20 chars, `[a-z0-9_]`, reserved names blocked) and bio.
+- **Album page**: Discogs master cached locally; reviews listed with optional `myReview` when signed in.
+- **Create review**: `POST /api/albums/[masterId]/reviews` — listen-only (null rating/body) or rated review; one review per user per album.
+- **Edit / delete**: `PATCH` / `DELETE /api/reviews/[id]` — owner only (401 / 403 / 404 as documented).
+
+Typed env access (warns if missing; never logs secret values): [`frontend/src/config/env.ts`](frontend/src/config/env.ts).
+
+## Project structure
 
 ```
 wvlength/
-├── src/
-│   ├── app/                      # Next.js app directory
-│   │   ├── api/                  # API routes
-│   │   │   └── discogs/          # Discogs API proxy
-│   │   ├── globals.css           # Global styles
-│   │   ├── layout.tsx            # Root layout
-│   │   └── page.tsx              # Home page
-│   ├── config/                   # Configuration
-│   │   └── env.ts                # Environment variables
-│   ├── features/                 # Feature modules
-│   │   ├── albums/               # Album data and processing
-│   │   │   ├── hooks/            # React hooks
-│   │   │   ├── services/         # Business logic
-│   │   │   └── types.ts          # Type definitions
-│   │   ├── discogs/              # Discogs integration
-│   │   │   ├── components/       # Discogs-specific components
-│   │   │   └── services/         # API client and caching
-│   │   └── visualizer/           # Visualization components
-│   │       └── components/       # Vinyl and color queue
-│   ├── shared/                   # Shared utilities
-│   │   ├── components/           # Reusable components
-│   │   ├── lib/                  # Utility libraries
-│   │   │   └── color/            # Color manipulation
-│   │   └── utils/                # Helper functions
-│   └── middleware.ts             # Rate limiting middleware
-├── public/                       # Static assets
-├── docs/                         # Documentation
-└── package.json                  # Dependencies
+├── docs/
+│   └── API.md                 # HTTP API reference
+├── frontend/                  # Next.js app (run scripts here)
+│   ├── .env.example
+│   ├── prisma/                # Schema + migrations
+│   ├── package.json
+│   └── src/
+│       ├── app/               # App Router pages + API routes
+│       │   ├── api/
+│       │   │   ├── auth/      # Auth.js handlers
+│       │   │   ├── me/        # Current user profile
+│       │   │   ├── albums/    # Album + create review
+│       │   │   ├── reviews/   # PATCH/DELETE review
+│       │   │   └── discogs/   # Discogs proxy
+│       │   ├── album/         # Album detail + reviews UI
+│       │   ├── profile/       # Public profiles
+│       │   └── search/
+│       ├── auth.ts            # Auth.js config (Google + Prisma)
+│       ├── config/env.ts
+│       ├── features/          # auth, albums, discogs, profile, reviews, visualizer
+│       └── shared/
+└── README.md
 ```
 
-## 🏗️ Architecture
+## Scripts
 
-### Data Flow
-
-1. **Album Loading** (`useAlbums` hook)
-   - Attempts to load from Discogs cache
-   - Falls back to Billboard API if cache is empty
-   - Enriches Billboard data with Discogs metadata
-
-2. **Color Processing** (`useAlbumColors` hook)
-   - Processes albums in parallel for performance
-   - Extracts dominant colors from artwork
-   - Caches results to avoid reprocessing
-
-3. **Visualization**
-   - Generates gradient queue from extracted colors
-   - Updates vinyl animation based on scroll position
-   - Smooth transitions between color states
-
-### Key Technologies
-
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS 4
-- **Testing**: Vitest + React Testing Library
-- **Validation**: Zod
-- **State Management**: React Hooks
-
-## 🛠️ Available Scripts
+From `frontend/`:
 
 ```bash
-# Development
-npm run dev          # Start dev server with Turbopack
-
-# Building
-npm run build        # Create production build
-npm start           # Run production server
-
-# Code Quality
-npm run lint        # Run ESLint
-npm run format      # Format code with Prettier
-npm run format:check # Check code formatting
-
-# Testing
-npm test            # Run tests
-npm run test:ui     # Run tests with UI
-npm run test:coverage # Generate coverage report
+npm run dev            # Dev server (Turbopack)
+npm run build          # Production build
+npm start              # Production server
+npm run lint           # ESLint
+npm test               # Vitest
+npm run test:ui        # Vitest UI
+npm run test:coverage  # Coverage report
+npm run format         # Prettier write
+npm run format:check   # Prettier check
+npm run db:generate    # prisma generate
+npm run db:migrate     # prisma migrate dev
+npm run db:migrate:deploy  # prisma migrate deploy (production)
+npm run db:studio      # Prisma Studio
 ```
 
-## 🧪 Testing
+## Deploying to Vercel
 
-The project includes comprehensive test coverage:
+The Next.js app is deployed from the **`frontend`** directory.
 
-- **Unit Tests**: Hooks, utilities, and services
-- **Integration Tests**: API routes and data flow
-- **Component Tests**: React components with Testing Library
+1. **Vercel project**
+   - **Root Directory**: `frontend`
+   - Framework preset: Next.js (default)
+   - Build command: `npm run build` (default)
+   - Install command: `npm install` (runs `postinstall` → `prisma generate`)
 
-Run tests with:
+2. **Environment variables** (Project → Settings → Environment Variables)
+
+   | Variable | Notes |
+   |----------|--------|
+   | `DATABASE_URL` | Neon Postgres; use the **pooled** connection string in production (see [Neon connection pooling](https://neon.tech/docs/connect/connection-pooling)) |
+   | `AUTH_SECRET` | Same as local (`openssl rand -base64 32`) |
+   | `AUTH_GOOGLE_ID` | Google OAuth client ID |
+   | `AUTH_GOOGLE_SECRET` | Google OAuth client secret |
+   | `DISCOGS_CONSUMER_KEY` | Optional |
+   | `DISCOGS_CONSUMER_SECRET` | Optional |
+   | `AUTH_URL` | Optional on Vercel; Auth.js uses `trustHost` so the deployment URL is trusted without setting this |
+
+3. **Database migrations (production)**
+
+   Before the first deploy (or when new migrations exist), apply migrations against the **production** database from your machine:
+
+   ```bash
+   cd frontend
+   DATABASE_URL="your_neon_production_url" npm run db:migrate:deploy
+   ```
+
+   Do not run `db:migrate` (`migrate dev`) against production.
+
+4. **Google OAuth**
+
+   In [Google Cloud Console](https://console.cloud.google.com/) → your OAuth client → **Authorized redirect URIs**, add:
+
+   `https://<your-vercel-domain>/api/auth/callback/google`
+
+   Keep `http://localhost:3000/api/auth/callback/google` for local development.
+
+5. **Discogs image cache on Vercel**
+
+   Local dev writes album art under `public/discogs/`. On Vercel, the filesystem is ephemeral, so `/api/discogs/image` returns the remote Discogs URL (`useRemote: true`) instead of caching to disk; `/api/discogs/image/list` returns an empty list. Local behavior is unchanged when `VERCEL` is unset.
+
+## Testing
+
+Unit and route tests use Vitest. API routes are exercised by calling handlers directly with `Request` objects; auth and Prisma are mocked (`getCurrentUser`, `@/shared/lib/db`).
+
 ```bash
-npm test
+cd frontend && npm test
 ```
 
-Generate coverage report:
-```bash
-npm run test:coverage
-```
+## API documentation
 
-## 🔒 Security Features
+See [docs/API.md](docs/API.md) for Discogs proxy endpoints plus `/api/me`, albums, and reviews (session auth).
 
-- **Rate Limiting**: IP-based rate limiting on all API routes (30 req/min)
-- **Input Validation**: Zod schemas for all API parameters
-- **Security Headers**: CSP, HSTS, and other protective headers
-- **Error Boundary**: Prevents app crashes from component errors
-- **Request Timeouts**: 10s timeout on all external API calls
+## Security notes
 
-## 🚀 Performance Optimizations
+- Rate limiting on API routes
+- Zod validation on request bodies and query params
+- Secrets only via env; `env.ts` exposes configuration flags, not secret values in logs
 
-- **Parallel Processing**: Album colors extracted simultaneously
-- **Color Caching**: Extracted colors cached to avoid reprocessing
-- **API Caching**: Discogs responses cached (1 hour, SWR 24 hours)
-- **Code Splitting**: Automatic code splitting with Next.js
-- **Image Optimization**: Next.js automatic image optimization
+## License
 
-## 📚 API Documentation
-
-See [docs/API.md](docs/API.md) for detailed API documentation.
-
-## 🤝 Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
-
-## 📄 License
-
-This project is private and not currently licensed for public use.
-
-## 🙏 Acknowledgments
-
-- **Discogs API**: Album metadata and artwork
-- **Billboard API**: Trending album data
-- **Next.js**: Application framework
-- **Tailwind CSS**: Styling framework
-
-## 📧 Support
-
-For issues and questions, please open an issue on GitHub.
+Private — not currently licensed for public use.
 
 ---
 
-**Find your frequency.** 🎵
+**Find your frequency.**
