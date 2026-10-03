@@ -69,7 +69,15 @@ describe('Discogs API Route', () => {
 
       expect(response.status).toBe(400);
       const data = await response.json();
-      expect(data.error).toContain('Query parameter');
+      expect(data.error).toBe('Validation failed');
+      expect(data.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'q',
+            message: expect.stringContaining('Query parameter'),
+          }),
+        ]),
+      );
     });
 
     it('should encode query parameter correctly', async () => {
@@ -82,7 +90,8 @@ describe('Discogs API Route', () => {
       await GET(request);
 
       const fetchUrl = mockFetch.mock.calls[0][0];
-      expect(fetchUrl).toContain('Pink%2BFloyd');
+      // URLSearchParams preserves + from the query string value "Pink Floyd" as +
+      expect(fetchUrl).toContain('q=Pink+Floyd');
     });
 
     it('should include authentication credentials', async () => {
@@ -132,7 +141,15 @@ describe('Discogs API Route', () => {
 
       expect(response.status).toBe(400);
       const data = await response.json();
-      expect(data.error).toContain('Master ID is required');
+      expect(data.error).toBe('Validation failed');
+      expect(data.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'id',
+            message: expect.stringContaining('Master ID'),
+          }),
+        ]),
+      );
     });
   });
 
@@ -168,7 +185,15 @@ describe('Discogs API Route', () => {
 
       expect(response.status).toBe(400);
       const data = await response.json();
-      expect(data.error).toContain('Release ID is required');
+      expect(data.error).toBe('Validation failed');
+      expect(data.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'id',
+            message: expect.stringContaining('Release ID'),
+          }),
+        ]),
+      );
     });
   });
 
@@ -326,20 +351,25 @@ describe('Discogs API Route', () => {
 
       expect(response.status).toBe(400);
       const data = await response.json();
-      expect(data.error).toContain('Query parameter');
+      expect(data.error).toBe('Validation failed');
+      expect(data.details).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'q',
+            message: expect.stringContaining('Query parameter'),
+          }),
+        ]),
+      );
     });
 
-    it('should handle invalid type gracefully', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
+    it('should reject invalid type', async () => {
       const request = new Request('http://localhost/api/discogs?type=invalid&q=test');
       const response = await GET(request);
 
-      // Should default to search
-      expect(response.status).toBe(200);
+      // Discriminated union only allows search | master | release
+      expect(response.status).toBe(400);
+      const data = await response.json();
+      expect(data.error).toBe('Validation failed');
     });
   });
 

@@ -23,7 +23,7 @@ export function EditProfileForm({
     useEffect(() => {
         setUsername(initialUsername);
         setBio(initialBio ?? "");
-    }, [initialUsername, bio]);
+    }, [initialUsername, initialBio]);
 
     function cancel() {
         setUsername(initialUsername);

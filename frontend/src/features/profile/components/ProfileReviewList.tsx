@@ -14,6 +14,16 @@ function formatDate(iso: string) {
     });
 }
 
+function listenTypeLabel(isFirstListen: boolean) {
+    return isFirstListen ? "First listen" : "Repeat";
+}
+
+function reviewSummary(review: SerializedProfileReview) {
+    if (review.rating != null) return `${review.rating}/10`;
+    if (review.body) return null;
+    return "Listened";
+}
+
 export function ProfileReviewList({ reviews }: Props) {
     if (reviews.length == 0) {
         return <p className="mt-2 opacity-70"> No reviews yet.</p>;
@@ -38,16 +48,18 @@ export function ProfileReviewList({ reviews }: Props) {
                     ) : (
                         <div className="h-16 w-16 shrink-0 bg-neutral-700" aria-hidden />
                     )}
-                    <div className="min-w-0">
-                        {review.album.title}
-                        <span className="opacity-70"> - {review.album.artist}</span>
-                    {review.rating != null ? (
-                        <span className="opacity-70"> - {review.rating}/10</span>
-                    ) : null}
-                    <time className="shrink-0 opacity-50" dateTime={review.createdAt}>
-                        {formatDate(review.createdAt)}
-                    </time>
-                    {review.body ? <p className="mt-1">{review.body}</p> : null}
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{review.album.title}</p>
+                        <p className="truncate opacity-70"> {review.album.artist}</p>
+                        <p className="mt-1 text-sm opacity-70">
+                            {listenTypeLabel(review.isFirstListen)}
+                            {reviewSummary(review) ? ` · ${reviewSummary(review)}` : ""}
+                            {" "}
+                            <time dateTime={review.createdAt}>
+                                {formatDate(review.createdAt)}
+                            </time>
+                        </p>
+                    {review.body ? <p className="mt-1 break-words opacity-90">{review.body}</p> : null}
                     </div>
                 </Link>
             </li>

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The wvlength API provides access to album data through the Discogs API. All endpoints are proxied through our backend to protect API credentials and implement rate limiting.
+The wvlength API proxies Discogs metadata and exposes authenticated profile and review endpoints. App code lives under `frontend/`; the base URL below assumes the Next.js dev server.
 
 ## Base URL
 
@@ -14,18 +14,10 @@ In production, replace with your deployed domain.
 
 ## Rate Limiting
 
-All API endpoints are rate-limited to prevent abuse:
+API endpoints may be rate-limited to prevent abuse:
 
-- **Limit**: 30 requests per minute per IP address
-- **Headers**: Rate limit information is included in response headers
-
-### Rate Limit Headers
-
-```
-X-RateLimit-Limit: 30
-X-RateLimit-Remaining: 25
-X-RateLimit-Reset: 2025-11-17T12:34:56.789Z
-```
+- **Limit**: 30 requests per minute per IP address (where middleware applies)
+- **Headers**: Rate limit information may be included in response headers
 
 ### Rate Limit Exceeded Response
 
@@ -41,9 +33,199 @@ X-RateLimit-Reset: 2025-11-17T12:34:56.789Z
 
 ## Authentication
 
-No client-side authentication is required. The API proxy handles Discogs authentication automatically using server-side credentials.
+### Discogs proxy
+
+No client-side Discogs credentials are required. The `/api/discogs` proxy uses server-side `DISCOGS_CONSUMER_KEY` / `DISCOGS_CONSUMER_SECRET` when configured.
+
+### Session auth (profiles & reviews)
+
+User endpoints require an **Auth.js database session** (Google OAuth). The browser sends the session cookie automatically.
+
+| Status | When |
+|--------|------|
+| `401 Unauthorized` | No valid session / `getCurrentUser()` returns null |
+| `403 Forbidden` | Authenticated but not the resource owner |
+| `409 Conflict` | Unique constraint (username taken, duplicate review) |
+
+Unauthenticated example response:
+
+```json
+{ "error": "Unauthorized" }
+```
+
+---
 
 ## Endpoints
+
+### Current user — `GET /api/me`
+
+Returns the signed-in user (after username auto-assignment on first login when needed).
+
+**Auth**: required
+
+**Success** (`200`):
+
+```json
+{
+  "user": {
+    "id": "clx...",
+    "email": "you@gmail.com",
+    "name": "You",
+    "image": "https://...",
+    "username": "you",
+    "bio": null,
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+}
+```
+
+**Errors**: `401`
+
+---
+
+### Update profile — `PATCH /api/me`
+
+**Auth**: required  
+**Body** (JSON): at least one of `username`, `bio`
+
+| Field | Rules |
+|-------|--------|
+| `username` | 3–20 chars, lowercase `[a-z0-9_]`, not reserved (`me`, `api`, `search`, `album`, `profile`, `login`, `admin`, `dev`) |
+| `bio` | max 500 chars; empty string is stored as `null` |
+
+**Example**:
+
+```bash
+curl -X PATCH http://localhost:3000/api/me \
+  -H "Content-Type: application/json" \
+  --cookie "authjs.session-token=..." \
+  -d '{"username":"josue","bio":"crate digger"}'
+```
+
+**Success** (`200`): `{ "user": { ... } }` (same shape as GET)
+
+**Errors**:
+
+| Status | Cause |
+|--------|--------|
+| `401` | Not signed in |
+| `400` | Invalid JSON or validation failed (`details` array) |
+| `409` | `{ "error": "Username taken" }` (Prisma `P2002`) |
+
+---
+
+### Album by Discogs master — `GET /api/albums/[masterId]`
+
+Loads a cached album (or fetches Discogs master + caches it), lists reviews, and includes `myReview` when the caller is signed in.
+
+**Auth**: optional (affects `myReview` only)
+
+**Path**: `masterId` — positive integer Discogs master ID
+
+**Success** (`200`):
+
+```json
+{
+  "album": {
+    "id": "clx_album",
+    "discogsMasterId": 123456,
+    "title": "Dark Side of the Moon",
+    "artist": "Pink Floyd",
+    "artworkUrl": "https://...",
+    "cachedAt": "2026-01-01T00:00:00.000Z"
+  },
+  "reviews": [
+    {
+      "id": "clx_review",
+      "rating": 9,
+      "body": "Timeless",
+      "isFirstListen": false,
+      "createdAt": "2026-01-02T00:00:00.000Z",
+      "updatedAt": "2026-01-02T00:00:00.000Z",
+      "user": {
+        "id": "clx_user",
+        "username": "josue",
+        "image": null
+      }
+    }
+  ],
+  "myReview": null
+}
+```
+
+**Errors**:
+
+| Status | Cause |
+|--------|--------|
+| `400` | Invalid master ID |
+| `404` | Album not found on Discogs |
+| `429` | Discogs rate limit |
+
+---
+
+### Create review — `POST /api/albums/[masterId]/reviews`
+
+**Auth**: required  
+**Body** (JSON): all fields optional (listen-only allowed)
+
+| Field | Rules |
+|-------|--------|
+| `rating` | integer 1–10, or `null` |
+| `body` | string max 2000 (trimmed), or `null` |
+| `isFirstListen` | boolean; defaults to `true` if omitted |
+
+One review per user per album.
+
+**Example (listen-only)**:
+
+```bash
+curl -X POST http://localhost:3000/api/albums/123456/reviews \
+  -H "Content-Type: application/json" \
+  --cookie "authjs.session-token=..." \
+  -d '{"rating":null,"body":null}'
+```
+
+**Success** (`201`): `{ "review": { ... } }` (serialized review with `user`)
+
+**Errors**:
+
+| Status | Cause |
+|--------|--------|
+| `400` | Invalid master ID, invalid JSON, or validation failed |
+| `401` | Not signed in |
+| `404` | Album not found on Discogs (when not cached) |
+| `409` | `{ "error": "You already reviewed this album" }` |
+| `429` | Discogs rate limit while caching |
+
+---
+
+### Update review — `PATCH /api/reviews/[id]`
+
+**Auth**: required (must own the review)  
+**Body**: at least one of `rating`, `body`, `isFirstListen` (same field rules as create)
+
+**Success** (`200`): `{ "review": { ... } }`
+
+**Errors**:
+
+| Status | Cause |
+|--------|--------|
+| `401` | Not signed in |
+| `403` | `{ "error": "Forbidden" }` — not the owner |
+| `404` | `{ "error": "Not found" }` |
+| `400` | Invalid JSON or validation failed (e.g. empty body) |
+
+---
+
+### Delete review — `DELETE /api/reviews/[id]`
+
+**Auth**: required (must own the review)
+
+**Success** (`204` No Content) — empty body
+
+**Errors**: `401`, `403`, `404` (same ownership rules as PATCH)
+
+---
 
 ### Search Albums
 
@@ -274,13 +456,24 @@ curl "http://localhost:3000/api/discogs/image/list"
 
 ### Standard Error Response Format
 
-All errors follow this format:
+Many errors follow this shape:
 
 ```json
 {
   "error": "Error type",
   "message": "Human-readable error message",
-  "details": [] // Optional: validation errors or additional context
+  "details": []
+}
+```
+
+Validation failures from profile/review routes typically use:
+
+```json
+{
+  "error": "Validation failed",
+  "details": [
+    { "field": "username", "message": "Username must be at least 3 characters" }
+  ]
 }
 ```
 
@@ -289,233 +482,53 @@ All errors follow this format:
 | Code | Description |
 |------|-------------|
 | 200 | Success |
-| 400 | Bad Request - Invalid parameters |
-| 404 | Not Found - Resource doesn't exist |
-| 429 | Too Many Requests - Rate limit exceeded |
+| 201 | Created (new review) |
+| 204 | No Content (review deleted) |
+| 400 | Bad Request — invalid JSON or validation |
+| 401 | Unauthorized — no session |
+| 403 | Forbidden — not the owner |
+| 404 | Not Found |
+| 409 | Conflict — unique constraint |
+| 429 | Too Many Requests |
 | 500 | Internal Server Error |
-| 503 | Service Unavailable - Discogs API down |
-
-### Common Error Scenarios
-
-**Validation Error**:
-```json
-{
-  "error": "Validation failed",
-  "details": [
-    {
-      "field": "type",
-      "message": "Invalid type parameter"
-    }
-  ]
-}
-```
-
-**Rate Limit Error**:
-```json
-{
-  "error": "Rate limit exceeded",
-  "message": "Too many requests. Please try again later.",
-  "retryAfter": "2025-11-17T12:34:56.789Z"
-}
-```
-
-**Server Error**:
-```json
-{
-  "error": "Discogs API error: 500"
-}
-```
+| 503 | Service Unavailable |
 
 ---
 
 ## Caching
 
-API responses are cached to improve performance and reduce load on the Discogs API.
+Discogs proxy responses are cached to reduce load on the upstream API.
 
 ### Cache Headers
 
-Successful responses include cache control headers:
+Successful Discogs proxy responses include:
 
 ```
 Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400
 ```
 
-- **s-maxage**: Cache is fresh for 1 hour (3600 seconds)
-- **stale-while-revalidate**: Stale cache can be served for 24 hours (86400 seconds) while revalidating
+- **s-maxage**: fresh for 1 hour
+- **stale-while-revalidate**: stale cache may be served for 24 hours while revalidating
 
-### Client-Side Caching
-
-Browsers and CDNs will automatically cache responses based on these headers. For development, you can bypass cache using:
-
-```bash
-curl -H "Cache-Control: no-cache" "http://localhost:3000/api/discogs?type=search&q=test"
-```
+Album rows are also upserted into Postgres when masters are fetched for album/review flows.
 
 ---
 
 ## Best Practices
 
-### 1. Respect Rate Limits
-
-Check rate limit headers and implement exponential backoff if you receive 429 responses:
-
-```typescript
-async function fetchWithRetry(url: string, maxRetries = 3) {
-  for (let i = 0; i < maxRetries; i++) {
-    const response = await fetch(url);
-    
-    if (response.status !== 429) {
-      return response;
-    }
-    
-    const retryAfter = response.headers.get('Retry-After');
-    const delay = retryAfter ? parseInt(retryAfter) * 1000 : Math.pow(2, i) * 1000;
-    
-    await new Promise(resolve => setTimeout(resolve, delay));
-  }
-  
-  throw new Error('Max retries exceeded');
-}
-```
-
-### 2. Handle Errors Gracefully
-
-Always handle errors and provide user feedback:
-
-```typescript
-try {
-  const response = await fetch('/api/discogs?type=search&q=test');
-  
-  if (!response.ok) {
-    const error = await response.json();
-    console.error('API Error:', error);
-    // Show user-friendly error message
-  }
-  
-  const data = await response.json();
-  // Process data
-} catch (error) {
-  console.error('Network Error:', error);
-  // Show network error message
-}
-```
-
-### 3. Validate Input
-
-Validate user input before making API calls:
-
-```typescript
-function validateSearchQuery(query: string): boolean {
-  return query.trim().length > 0;
-}
-
-function validateId(id: string): boolean {
-  return /^\d+$/.test(id);
-}
-```
-
-### 4. Use Caching
-
-Leverage browser caching and consider implementing your own cache for frequently accessed data:
-
-```typescript
-const cache = new Map<string, { data: any; expiry: number }>();
-
-async function cachedFetch(url: string, ttl = 60000) {
-  const cached = cache.get(url);
-  
-  if (cached && cached.expiry > Date.now()) {
-    return cached.data;
-  }
-  
-  const response = await fetch(url);
-  const data = await response.json();
-  
-  cache.set(url, {
-    data,
-    expiry: Date.now() + ttl
-  });
-  
-  return data;
-}
-```
-
----
-
-## Examples
-
-### Search and Display Results
-
-```typescript
-async function searchAlbums(query: string) {
-  const url = `/api/discogs?type=search&q=${encodeURIComponent(query)}`;
-  
-  try {
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error ${response.status}`);
-    }
-    
-    const data = await response.json();
-    
-    return data.results.map((result: any) => ({
-      id: result.id,
-      title: result.title,
-      artist: result.artist,
-      year: result.year,
-      image: result.cover_image
-    }));
-  } catch (error) {
-    console.error('Search failed:', error);
-    return [];
-  }
-}
-```
-
-### Get Master Release Details
-
-```typescript
-async function getMasterDetails(masterId: number) {
-  const url = `/api/discogs?type=master&id=${masterId}`;
-  
-  try {
-    const response = await fetch(url);
-    
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error('Album not found');
-      }
-      throw new Error(`HTTP error ${response.status}`);
-    }
-    
-    const data = await response.json();
-    
-    return {
-      title: data.title,
-      artists: data.artists.map((a: any) => a.name).join(', '),
-      year: data.year,
-      genres: data.genres,
-      image: data.images?.[0]?.uri
-    };
-  } catch (error) {
-    console.error('Failed to fetch master:', error);
-    throw error;
-  }
-}
-```
+1. Prefer the session cookie for authenticated routes; do not put secrets in client code.
+2. Handle `401` by prompting sign-in; handle `409` for duplicate reviews / taken usernames.
+3. Validate IDs and ratings client-side before calling the API (Zod schemas live under `features/*/schemas.ts`).
+4. Respect Discogs and app rate limits; back off on `429`.
 
 ---
 
 ## Support
 
-For API issues or questions:
-1. Check this documentation
-2. Review error messages and status codes
-3. Check rate limit headers
-4. Open an issue on GitHub
+1. Check this documentation and [`frontend/.env.example`](../frontend/.env.example)
+2. Review status codes and `details` on validation errors
+3. Open an issue on GitHub
 
 ---
 
-**Last Updated**: November 17, 2025
-
+**Last Updated**: September 29, 2026

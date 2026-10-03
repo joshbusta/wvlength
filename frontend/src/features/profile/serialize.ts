@@ -2,6 +2,7 @@ export function serializeProfileReview(review: {
     id: string;
     rating: number | null;
     body: string | null;
+    isFirstListen: boolean;
     createdAt: Date;
     updatedAt: Date;
     album: {
@@ -15,6 +16,7 @@ export function serializeProfileReview(review: {
         id: review.id,
         rating: review.rating,
         body: review.body,
+        isFirstListen: review.isFirstListen,
         createdAt: review.createdAt.toISOString(),
         updatedAt: review.updatedAt.toISOString(),
         album: {

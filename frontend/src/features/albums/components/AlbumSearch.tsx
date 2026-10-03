@@ -17,12 +17,15 @@ export function AlbumSearch({ initialQuery = "" }: { initialQuery?: string }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search albums…"
         autoFocus
+        className="mt-3 w-full max-w-xl"
       />
 
-      {loading && <p>Searching…</p>}
-      {error && <p>{error}</p>}
+      {loading && <p className="mt-4 opacity-70">Searching…</p>}
+
+      {error && (<p className="mt-4 text-red-400"> Couldn&apos;t retrieve album info. {error}</p>)}
+
       {!loading && !error && query.trim().length >= 3 && results.length === 0 && (
-        <p>No albums found.</p>
+        <p className="mt-4 opacity-70">No albums found.</p>
       )}
 
       <ul>
@@ -49,7 +52,7 @@ export function AlbumSearch({ initialQuery = "" }: { initialQuery?: string }) {
                     aria-hidden
                   />
                 )}
-                <span>
+                <span className="min-w-0 break-words">
                   {album.title}
                   {album.year ? ` (${album.year})` : ""}
                 </span>

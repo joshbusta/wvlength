@@ -191,7 +191,7 @@ describe('useAlbums', () => {
     });
 
     expect(result.current.error).toBeTruthy();
-    expect(result.current.error?.message).toContain('Failed to load albums');
+    expect(result.current.error?.message).toContain('Billboard API failed');
   });
 
   it('should enrich Billboard albums with Discogs data', async () => {

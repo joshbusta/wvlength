@@ -61,6 +61,9 @@ export async function PATCH(req: Request, { params }: Params) {
         data: {
             ...(parsed.data.rating !== undefined ? { rating: parsed.data.rating } : {}),
             ...(parsed.data.body !== undefined ? { body: parsed.data.body } : {}),
+            ...(parsed.data.isFirstListen !== undefined
+                ? { isFirstListen: parsed.data.isFirstListen }
+                : {}),
         },
         include: {
             user: { select: { id: true, username: true, image: true } },

@@ -51,11 +51,11 @@ export default async function PublicProfilePage({ params }: Props) {
         <main className="min-h-screen px-6 pt-20 pb-16">
             <header className="flex items-start gap-4">
                 <div
-                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-netural-700 text-xl font-semibold uppercase"
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-neutral-700 text-xl font-semibold uppercase"
                 >
                     {profileUser.username.slice(0, 1)}
                 </div>
-                <div className="min-2-0">
+                <div className="min-w-0">
                     <h1 className="text-3xl font-arlon font-extrabold">
                         @{profileUser.username}
                     </h1>

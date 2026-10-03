@@ -104,13 +104,13 @@ describe('hexToRgb01', () => {
 
   it('should convert mixed colors correctly', () => {
     const result1 = hexToRgb01('#808080'); // Gray
-    expect(result1.r).toBeCloseTo(0.5019, 4);
-    expect(result1.g).toBeCloseTo(0.5019, 4);
-    expect(result1.b).toBeCloseTo(0.5019, 4);
+    expect(result1.r).toBeCloseTo(128 / 255, 5);
+    expect(result1.g).toBeCloseTo(128 / 255, 5);
+    expect(result1.b).toBeCloseTo(128 / 255, 5);
 
     const result2 = hexToRgb01('#ff8000'); // Orange
     expect(result2.r).toBeCloseTo(1, 5);
-    expect(result2.g).toBeCloseTo(0.5019, 4);
+    expect(result2.g).toBeCloseTo(128 / 255, 5);
     expect(result2.b).toBeCloseTo(0, 5);
   });
 
@@ -130,9 +130,9 @@ describe('hexToRgb01', () => {
 
   it('should handle mixed case hex', () => {
     const result = hexToRgb01('#AbCdEf');
-    expect(result.r).toBeCloseTo(0.6705, 4);
-    expect(result.g).toBeCloseTo(0.8039, 4);
-    expect(result.b).toBeCloseTo(0.9372, 4);
+    expect(result.r).toBeCloseTo(0xab / 255, 5);
+    expect(result.g).toBeCloseTo(0xcd / 255, 5);
+    expect(result.b).toBeCloseTo(0xef / 255, 5);
   });
 });
 
@@ -149,15 +149,13 @@ describe('interpolateHexColors', () => {
 
   it('should interpolate between two colors at 0.5 (return midpoint)', () => {
     const result = interpolateHexColors('#ff0000', '#0000ff', 0.5);
-    // Red: 255 -> 0, Blue: 0 -> 255, Green: 0 -> 0
-    // Midpoint: (127.5, 0, 127.5) => (127, 0, 127) rounded
-    expect(result).toBe('#7f007f'); // Purple
+    // Math.round(127.5) === 128 → #800080
+    expect(result).toBe('#800080');
   });
 
   it('should interpolate black to white', () => {
     const result = interpolateHexColors('#000000', '#ffffff', 0.5);
-    // (0,0,0) -> (255,255,255) at 0.5 = (127.5, 127.5, 127.5) = #7f7f7f
-    expect(result).toBe('#7f7f7f'); // Gray
+    expect(result).toBe('#808080');
   });
 
   it('should interpolate at different factors', () => {
@@ -167,21 +165,19 @@ describe('interpolateHexColors', () => {
     const at25 = interpolateHexColors(color1, color2, 0.25);
     const at75 = interpolateHexColors(color1, color2, 0.75);
 
-    // At 0.25: R=191, G=63 (more red)
-    expect(at25).toBe('#bf3f00');
-    
-    // At 0.75: R=63, G=191 (more green)
-    expect(at75).toBe('#3fbf00');
+    // Math.round(191.25)=191, Math.round(63.75)=64
+    expect(at25).toBe('#bf4000');
+    expect(at75).toBe('#40bf00');
   });
 
   it('should handle colors without # prefix', () => {
     const result = interpolateHexColors('ff0000', '0000ff', 0.5);
-    expect(result).toBe('#7f007f');
+    expect(result).toBe('#800080');
   });
 
   it('should handle uppercase colors', () => {
     const result = interpolateHexColors('#FF0000', '#0000FF', 0.5);
-    expect(result).toBe('#7f007f');
+    expect(result).toBe('#800080');
   });
 
   it('should handle edge case factors', () => {
@@ -211,17 +207,16 @@ describe('interpolateHexColors', () => {
 
   it('should interpolate grayscale colors', () => {
     const result1 = interpolateHexColors('#000000', '#808080', 0.5);
-    expect(result1).toBe('#3f3f3f'); // Quarter gray
+    expect(result1).toBe('#404040');
 
     const result2 = interpolateHexColors('#808080', '#ffffff', 0.5);
-    expect(result2).toBe('#bfbfbf'); // Three-quarter gray
+    expect(result2).toBe('#c0c0c0');
   });
 
   it('should handle complex color transitions', () => {
-    // Orange to cyan
+    // Orange to cyan — Math.round half-up: 127.5→128, 191.5→192
     const result = interpolateHexColors('#ff8000', '#00ffff', 0.5);
-    // R: 255->0 (127.5=127), G: 128->255 (191.5=191), B: 0->255 (127.5=127)
-    expect(result).toBe('#7fbf7f');
+    expect(result).toBe('#80c080');
   });
 });
 
