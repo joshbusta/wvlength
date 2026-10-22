@@ -29,7 +29,12 @@ API endpoints may be rate-limited to prevent abuse:
   "message": "Too many requests. Please try again later.",
   "retryAfter": "2025-11-17T12:34:56.789Z"
 }
-```
+```markdown
+### GET /api/cron/billboard
+Replaces the homepage Billboard set. Scheduled Wednesdays at 13:00 UTC.
+
+Requires `Authorization: Bearer <CRON_SECRET>`.
+Missing or wrong credentials return `401`. A completed run retruns `{"ok": true}` even when the set was left unchanged; check the server logs for `Replaced homepage set`.
 
 ## Authentication
 

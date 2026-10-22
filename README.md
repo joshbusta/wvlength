@@ -119,6 +119,7 @@ wvlength/
 From `frontend/`:
 
 ```bash
+npm run chart:refresh  # Replaces current Billboard 200
 npm run dev            # Dev server (Turbopack)
 npm run build          # Production build
 npm start              # Production server
