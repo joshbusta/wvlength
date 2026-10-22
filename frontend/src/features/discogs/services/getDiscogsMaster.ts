@@ -1,7 +1,7 @@
 import "server-only";
 
 import { env } from "@/config/env";
-import type { DiscogsMaster } from "../types";
+import type { DiscogsMaster, DiscogsRelease, DiscogsSearchResponse } from "../types";
 
 export class DiscogsMasterError extends Error {
     constructor(
@@ -13,9 +13,7 @@ export class DiscogsMasterError extends Error {
     }
 }
 
-export async function getDiscogsMaster(masterId: number): Promise<DiscogsMaster> {
-    const url = new URL(`https://api.discogs.com/masters/${masterId}`);
-
+async function discogsGet<T>(url: URL): Promise <T> {
     if (env.discogs.consumerKey && env.discogs.consumerSecret) {
         url.searchParams.set("key", env.discogs.consumerKey);
         url.searchParams.set("secret", env.discogs.consumerSecret);
@@ -34,5 +32,38 @@ export async function getDiscogsMaster(masterId: number): Promise<DiscogsMaster>
         throw new DiscogsMasterError(message, res.status);
     }
 
-    return res.json() as Promise<DiscogsMaster>;
+    return res.json() as Promise<T>;
+}
+
+export async function getDiscogsMaster(masterId: number): Promise<DiscogsMaster> {
+    return discogsGet<DiscogsMaster>(
+        new URL(`https://api.discogs.com/masters/${masterId}`),
+    );
+    
+}
+
+export async function getDiscogsRelease(releaseId: number): Promise<DiscogsRelease> {
+    return discogsGet<DiscogsRelease>(
+        new URL(`https://api.discogs.com/releases/${releaseId}`),
+    );
+}
+    
+
+export async function searchDiscogsId(
+    name: string,
+    artist: string,
+    type: "master" | "release",
+): Promise<number | null> {
+    const url = new URL("https://api.discogs.com/database/search");
+    url.searchParams.set("q", `${name}, ${artist}`);
+    url.searchParams.set("type", type);
+    url.searchParams.set("per_page", "5");
+
+
+    const data = await discogsGet<DiscogsSearchResponse>(url);
+    return data.results[0]?.id ?? null;
+}
+
+export function searchDiscogsMasterId(name: string, artist: string) {
+    return searchDiscogsId(name, artist, "master");
 }

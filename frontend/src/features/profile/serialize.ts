@@ -6,7 +6,7 @@ export function serializeProfileReview(review: {
     createdAt: Date;
     updatedAt: Date;
     album: {
-        discogsMasterId: number;
+        discogsMasterId: number | null;
         title: string;
         artist: string;
         artworkUrl: string | null;

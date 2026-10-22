@@ -72,14 +72,28 @@ model VerificationToken {
 // ─── App domain ─────────────────────────────────────────────────────────────
 
 model Album {
-  id              String   @id @default(cuid())
-  discogsMasterId Int      @unique
-  title           String
-  artist          String
-  artworkUrl      String?
-  cachedAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  discogsMasterId   Int?     @unique
+  discogsReleaseId  Int?     @unique 
+  title             String
+  artist            String
+  artworkUrl        String?
+  cachedAt          DateTime @default(now())
+  dominantColor     String?
+  visualCachedAt    DateTime?
+  cachedArtworkUrl  String?
 
-  reviews Review[]
+  reviews         Review[]
+  billboardAlbum  BillboardAlbum?
+}
+
+model BillboardAlbum {
+  id      String  @id @default(cuid())
+  name    String
+  artist  String
+  albumId String @unique
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
 }
 
 model Review {

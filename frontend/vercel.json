@@ -1,0 +1,9 @@
+{
+    "crons": [
+        {
+            "path": "/api/cron/billboard",
+
+            "schedule": "0 13 * * 3"
+        }
+    ]
+}

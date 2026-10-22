@@ -1,16 +1,5 @@
-import axios from 'axios';
-import { Album, BillboardResponse } from '../types';
-
-// Sample albums used as fallback when Billboard API is unavailable
-export function getSampleAlbums(): Album[] {
-  return [
-    { name: 'Midnights', artist: 'Taylor Swift' },
-    { name: 'SOS', artist: 'SZA' },
-    { name: 'Un Verano Sin Ti', artist: 'Bad Bunny' },
-    { name: 'The Highlights', artist: 'The Weeknd' },
-    { name: 'Lover', artist: 'Taylor Swift' },
-  ];
-}
+import "server-only";
+import { Album } from '../types';
 
 /**
  * Fetches the top Billboard 200 albums from the external API
@@ -19,18 +8,34 @@ export function getSampleAlbums(): Album[] {
  * @throws Error if API request fails
  */
 export async function fetchBillboard200(limit: number = 10): Promise<Album[]> {
-  const response = await axios.request<BillboardResponse>({
-    method: 'GET',
-    url: 'https://raw.githubusercontent.com/KoreanThinker/billboard-json/main/billboard-200/recent.json'
+  const scraperId = process.env.PARSE_SCRAPER_ID;
+  const apiKey = process.env.PARSE_API_KEY;
+  if (!scraperId || !apiKey) {
+    throw new Error("PARSE_SCRAPER_ID and PARSE_API_KEY are required");
+  }
+  const url = new URL(
+    `https://api.parse.bot/scraper/${scraperId}/get_chart`,
+  );
+  url.searchParams.set("chart_name", "billboard-200");
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { "X-API-Key": apiKey, Accept: "application/json" },
+    cache: "no-store",
   });
 
-  if (response.data?.data) {
-    return response.data.data.slice(0, limit).map(album => ({
-      name: album.name,
-      artist: album.artist
-    }));
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(
+      `Parse get_chart failed: ${response.status} ${JSON.stringify(body?.error ?? body)}`,
+    );
   }
-  
-  return [];
+
+  const body = await response.json();
+  const items: { title?: string; artist?: string }[] = body?.data?.items ?? [];
+
+  return items.slice(0, limit).flatMap((entry) => {
+    if (!entry.title || !entry.artist) return [];
+    return [{ name: entry.title, artist: entry.artist }];
+  });
 }
 

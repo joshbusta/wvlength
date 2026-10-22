@@ -17,9 +17,14 @@ export function calculateSaturation(r: number, g: number, b: number): number {
   const min = Math.min(r, g, b);
   return max === min ? 0 : (max - min) / (max + min);
 }
+export type PixelBuffer = {
+  data: Uint8ClampedArray | Buffer;
+  width: number;
+  height: number;
+};
 
 export function analyzeImageColors(
-  imageData: ImageData,
+  imageData: PixelBuffer,
   options: {
     sampleStep?: number;
     maxDarkness?: number;

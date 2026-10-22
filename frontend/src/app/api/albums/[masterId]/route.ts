@@ -9,7 +9,7 @@ type Params = { params: Promise<{ masterId: string }> };
 
 function serializeAlbum(album: {
     id: string;
-    discogsMasterId: number;
+    discogsMasterId: number | null;
     title: string,
     artist: string,
     artworkUrl: string | null;
@@ -27,7 +27,7 @@ function serializeAlbum(album: {
 
 async function buildAlbumResponse(album: {
     id: string;
-    discogsMasterId: number;
+    discogsMasterId: number | null;
     title: string;
     artist: string;
     artworkUrl: string | null;

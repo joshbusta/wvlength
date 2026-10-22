@@ -14,8 +14,4 @@ export interface AlbumData {
   fullSizeArtwork?: string;
 }
 
-export interface BillboardResponse {
-  date: string;
-  data: Album[];
-}
 

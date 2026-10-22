@@ -1,16 +1,19 @@
-import type { DiscogsMaster } from "@/features/discogs/types";
+type DiscogsCredit = {
+  images?: { type: string; uri: string }[];
+  artists?: { name: string }[];
+}
 
-export function primaryArtwork(master: DiscogsMaster): string | null {
+export function primaryArtwork(release: DiscogsCredit): string | null {
   return (
-    master.images?.find((image) => image.type === "primary")?.uri ??
-    master.images?.[0]?.uri ??
+    release.images?.find((image) => image.type === "primary")?.uri ??
+    release.images?.[0]?.uri ??
     null
   );
 }
 
-export function primaryArtist(master: DiscogsMaster): string {
+export function primaryArtist(release: DiscogsCredit): string {
   return (
-    master.artists?.map((a) => a.name).filter(Boolean).join(", ") ||
+    release.artists?.map((a) => a.name).filter(Boolean).join(", ") ||
     "Unknown artist"
   );
 }
