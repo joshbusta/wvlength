@@ -1,3 +1,5 @@
+"use client";
+
 import Image from "next/image";
 import { CSSProperties, useEffect, useState } from "react";
 import { buildOklchGradient, buildOklchGrooveGradient, deriveColorVariants } from "@/shared/lib/color";

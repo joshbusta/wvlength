@@ -1,11 +1,8 @@
 import "server-only";
 import { prisma } from "@/shared/lib/db";
 import type { Album } from "@/generated/prisma/client";
-import { logger } from "@/shared/utils/logger";
 import { prepareAlbumArt } from "./prepareAlbumArt";
 import { uploadAlbumArt } from "./artworkStorage";
-
-// const log = logger.context("ensureAlbumVisual");
 
 function hasCachedVisual(album: Album) {
     return Boolean(album.dominantColor && album.cachedArtworkUrl && album.visualCachedAt);
