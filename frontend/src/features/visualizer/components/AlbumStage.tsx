@@ -11,21 +11,21 @@ export type AlbumStageProps = {
 /**
  * Full-viewport stage for one album.
  * 
- * Paints `stage.background` and a centered `Vinyl`.
- * Does not fetch Discogs or R2, does not scroll-sync like homepage.
  * `h-dvh` is the visible viewport.
  * 
  * `overflow-hidden` clips the 284px layout box on narrow screens;
  * `scale-75` is the painted size there.
  * The fixed site header stays above this section `(z-50)`.
+ * 
+ * @params stage - View-model from `albumStageFromAlbum`
+ * @param title - Accessible name for this section. Not rendered as text.
  */
 
 export default function AlbumStage({ stage, title }: AlbumStageProps) {
     return (
         <section
         aria-label={`${title} visual`}
-        className="flex h-dvh items-center justify-center overflow-hidden"
-        style={{ background: stage.background }}
+        className="flex items-center justify-center"
         >
             <Vinyl
                 size={384}
