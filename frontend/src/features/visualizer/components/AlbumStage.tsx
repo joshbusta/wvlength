@@ -9,15 +9,15 @@ export type AlbumStageProps = {
 };
 
 /**
- * Full-viewport stage for one album.
+ * Vynil block for one album.
  * 
- * `h-dvh` is the visible viewport.
+ * Renders a centered `Vinyl` from the stage view-model. 
+ * Does not size itself to viewport, paint gradient, or scroll snap.
+ * `AlbumLayout` has all three.
  * 
- * `overflow-hidden` clips the 284px layout box on narrow screens;
- * `scale-75` is the painted size there.
- * The fixed site header stays above this section `(z-50)`.
+ * Fills its parents up to 24rem.
  * 
- * @params stage - View-model from `albumStageFromAlbum`
+ * @param stage - View-model from `albumStageFromAlbum`
  * @param title - Accessible name for this section. Not rendered as text.
  */
 
@@ -25,13 +25,11 @@ export default function AlbumStage({ stage, title }: AlbumStageProps) {
     return (
         <section
         aria-label={`${title} visual`}
-        className="flex items-center justify-center"
+        className="w-full max-w-[min(24rem,70dvh)]"
         >
             <Vinyl
-                size={384}
                 color={stage.color}
                 albumArt={stage.albumArt}
-                className="origin-center scale-75 md:scale-100"
             />
         </section>
     );
