@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Sarina } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import { DiscogsCacheProvider } from "@/features/discogs/components/DiscogsCacheProvider";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { SiteHeader } from "@/shared/components/SiteHeader";
 
@@ -50,10 +49,8 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${sarina.variable} ${arlon.variable} antialiased`}
       >
         <ErrorBoundary>
-          <DiscogsCacheProvider>
             <SiteHeader />
             {children}
-          </DiscogsCacheProvider>
         </ErrorBoundary>
       </body>
     </html>

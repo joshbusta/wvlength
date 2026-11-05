@@ -38,6 +38,3 @@ export {
 } from './analysis';
 
 export type { PixelBuffer } from './analysis';
-
-// Image color extraction
-export { extractDominantColorFromImage } from './extraction';

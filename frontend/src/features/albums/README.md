@@ -1,40 +1,40 @@
 # Albums Feature
 
-This feature handles album data fetching, enrichment, and color processing.
+Album records, cached artwork and vinyl color, the weekly Billboard set, and album page layout.
 
 ## Structure
 
-- **hooks/** - React hooks for album functionality
-  - `useAlbums.ts` - Unified hook for fetching albums (cache-first, Billboard fallback)
-  - `useAlbumColors.ts` - Processes albums to extract dominant colors
-  - `useBillboardAlbums.ts` - Fetches Billboard 200 top albums
-  - `useAlbumColorProcessing.ts` - Legacy hook (kept for compatibility)
+- **components/**
+  - `AlbumLayout.tsx` - Album page shell: gradient, scroll snap, section sizing
+  - `AlbumDetails.tsx` - Title, metadata, tracklist; reviews passed as children
+  - `AlbumSearch.tsx` - Search page UI
 
-- **services/** - Business logic and data fetching
-  - `billboard.ts` - Billboard 200 API integration
-  - `colorExtraction.ts` - Album image color processing
+- **services/** (server-only)
+  - `ensureAlbumCached.ts` - Upsert the `Album` row from a Discogs master or release
+  - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`
+  - `prepareAlbumArt.ts` - Decode with `sharp` and run `analyzeImageColors`
+  - `artworkStorage.ts` - R2 upload (`albums/{id}.jpg`)
+  - `loadAlbumForPage.ts` - Metadata then visual cache for the album page
+  - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
+  - `billboard.ts` - Billboard 200 fetch
+  - `refreshBillboardChart.ts` - Replace the homepage `BillboardAlbum` set
 
-- **types.ts** - TypeScript type definitions for albums
+- **types.ts** - Billboard album type (`name`, `artist`)
 
-## Usage
+## Data flow
 
-```typescript
-import { useAlbums } from '@/features/albums/hooks/useAlbums';
-import { useAlbumColors } from '@/features/albums/hooks/useAlbumColors';
+**Artwork and color.** `ensureAlbumVisual` runs on the server. It downloads the
+Discogs image, uploads it to R2, and extracts `dominantColor` with
+`analyzeImageColors` on the decoded pixels. Both are stored on the `Album` row.
+It does nothing when `dominantColor`, `cachedArtworkUrl`, and `visualCachedAt`
+are already set. Clear `dominantColor` to force re-extraction.
 
-function MyComponent() {
-  const { albums, isLoading } = useAlbums();
-  const { queue, activeItem } = useAlbumColors(albums);
-  
-  // Use albums and color queue...
-}
-```
+**Homepage.** `refreshBillboardChart` runs every Wednesday (Vercel cron,
+`/api/cron/billboard`) or with `npm run chart:refresh`. It replaces the
+`BillboardAlbum` rows with the current top 10. The homepage reads those rows
+joined to `Album` and sorts the stored colors. No color work runs in the browser.
 
-## Data Flow
-
-1. `useAlbums` checks cache first
-2. If cache is empty, falls back to Billboard 200
-3. Billboard albums are enriched with Discogs data
-4. `useAlbumColors` processes album images to extract colors
-5. Colors are used for visualizer gradient
-
+**Album page.** `loadAlbumForPage` caches metadata, then the visual. The first
+visit to an uncached album pays for one download and extraction.
+`albumStageFromAlbum` turns the row into the vinyl color, art URL, and a
+gradient capped at `WHITE_TEXT_MAX_LIGHTNESS` so white text stays readable.

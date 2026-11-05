@@ -1,51 +1,22 @@
 # Discogs Feature
 
-This feature handles Discogs API integration, image caching, and album enrichment.
+Discogs API access: search, master and release lookups, and field helpers.
+This feature does not store images. Album art is cached in Cloudflare R2 by
+the albums feature (see `features/albums/README.md`).
 
 ## Structure
 
-- **components/** - React components
-  - `DiscogsCacheProvider.tsx` - Context provider for cached Discogs images
+- **hooks/**
+  - `useAlbumSearch.ts` - Client search hook used by the search page
 
-- **hooks/** - React hooks
-  - `useDiscogsSearch.ts` - Search and cache Discogs album data
+- **services/**
+  - `discogsApi.ts` - Client for the `/api/discogs` proxy route
+  - `getDiscogsMaster.ts` - Server-side master/release fetch and search (`getDiscogsMaster`, `getDiscogsRelease`, `searchDiscogsId`)
+  - `masterFields.ts` - `primaryArtist` and `primaryArtwork` from a master or release
 
-- **services/** - Business logic and API clients
-  - `discogsApi.ts` - Discogs API client
-  - `discogsEnrichment.ts` - Album enrichment with Discogs data
-  - `imageCache.ts` - Image caching utilities
-  - `discogsCache/` - Cache management utilities
+- **types.ts** - TypeScript types for Discogs API responses
 
-- **types.ts** - TypeScript type definitions for Discogs API
+## Images
 
-## Usage
-
-### Using the Cache Provider
-
-```typescript
-import { useDiscogsCache } from '@/features/discogs/components/DiscogsCacheProvider';
-
-function MyComponent() {
-  const { cachedImages, existsMaster } = useDiscogsCache();
-  
-  if (existsMaster(123456)) {
-    return <img src={cachedImages['master_123456']} />;
-  }
-}
-```
-
-### Enriching Albums
-
-```typescript
-import { enrichAlbumsWithDiscogs } from '@/features/discogs/services/discogsEnrichment';
-
-const enrichedAlbums = await enrichAlbumsWithDiscogs(albums);
-```
-
-## Caching Strategy
-
-1. Images are downloaded and cached locally in `/public/discogs/`
-2. Cache is loaded on app initialization
-3. New images are cached as they are discovered
-4. Cache is persisted across sessions
-
+- Search results show Discogs CDN thumbnails (`i.discogs.com`) through `next/image`. The host is allowed in `next.config.ts`.
+- Album pages and the homepage use the R2 copy in `Album.cachedArtworkUrl`. They do not load Discogs images directly.
