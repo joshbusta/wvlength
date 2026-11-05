@@ -1,6 +1,18 @@
 import { Oklch, ColorVariants } from './types';
 import { normalizeHexColor, hexToRgb01 } from './hex';
 
+/** How far light and dark stops sit from base in OKLCH lightness. */
+const STOP_STEP = 0.20;
+
+export type VariantOptions = {
+  /**
+   * Highest OKLCH lightness (0-1) allowed for LIGHTEST stopp.
+   * Base and dark stops move down by same amount.
+   * Omit for true color: callers passing nothing behave the same.
+   */
+  maxLightness?: number;
+}
+
 function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
@@ -67,21 +79,27 @@ function hueDeltasFor(h: number) {
 }
 
 // Produce color stops for a hue-shifted gradient based on a base color
-export function deriveColorVariants(baseColor?: string): ColorVariants {
+export function deriveColorVariants(baseColor?: string, options: VariantOptions = {}): ColorVariants {
   const baseHex = normalizeHexColor(baseColor);
   const { r, g, b } = hexToRgb01(baseHex);
-  const base = rgbToOklch(r, g, b);
+  const raw = rgbToOklch(r, g, b);
+
+  const base: Oklch =
+  options.maxLightness === undefined
+  ? raw
+  : { ...raw, L: Math.min(raw.L, options.maxLightness - STOP_STEP) };
+
 
   const { lightDelta, darkDelta } = hueDeltasFor(base.h);
 
   const light: Oklch = {
-    L: clamp(base.L + 0.05, 0, 1),
+    L: clamp(base.L + STOP_STEP, 0, 1),
     C: clamp(base.C * 0.96, 0, 0.4),
     h: (base.h + lightDelta + 360) % 360,
   };
 
   const dark: Oklch = {
-    L: clamp(base.L - 0.05, 0, 1),
+    L: clamp(base.L - STOP_STEP, 0, 1),
     C: clamp(base.C * 1.05, 0, 0.4),
     h: (base.h + darkDelta + 360) % 360,
   };

@@ -20,7 +20,7 @@ export default function AlbumLayout({ background, stage, details }: AlbumLayoutP
             <div className="flex h-dvh snap-start snap-always items-center justify-center overflow-hidden px-8">
                 {stage}
             </div>
-            <div className="min-h-dvh snap-start bg-background px-6 pt-20 pb-16">
+            <div className="min-h-dvh snap-start px-6 pt-20 pb-16 text-white">
                 {details}
             </div>
         </main>

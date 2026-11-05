@@ -1,6 +1,8 @@
 import type { Album } from "@/generated/prisma/client";
 import { buildOklchGradient } from "@/shared/lib/color";
 
+/** Highest lightness of album-page gradient's lightest stop */
+export const WHITE_TEXT_MAX_LIGHTNESS = 0.90;
 /** Neutral vinyl used when album row has no extracted color.  */
 export const NEUTRAL_VINYL_COLOR = "#808080";
 
@@ -30,7 +32,7 @@ export type AlbumStage = {
  * because `normalizeHexColor` treats missing hex as orange.
  * 
  * @param album - Row from `loadAlbumForPage`, null when matadata could not be saved.
- * @returns Color, optional cneter art, and stage background.
+ * @returns Color, optional cneter art, and stage background with lightness cap.
  */
 export function albumStageFromAlbum(album: Album | null): AlbumStage {
     const color = album?.dominantColor ?? NEUTRAL_VINYL_COLOR;
@@ -39,6 +41,6 @@ export function albumStageFromAlbum(album: Album | null): AlbumStage {
     return {
         color,
         albumArt,
-        background: buildOklchGradient(color),
+        background: buildOklchGradient(color, { maxLightness: WHITE_TEXT_MAX_LIGHTNESS }),
     };
 }

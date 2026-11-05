@@ -1,5 +1,6 @@
 // Re-export all public APIs from the color modules
 export type { Oklch, ColorVariants } from './types';
+export type { VariantOptions } from './oklch';
 
 // Hex utilities
 export { 

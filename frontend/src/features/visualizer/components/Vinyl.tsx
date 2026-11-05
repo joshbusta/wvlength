@@ -11,7 +11,7 @@ export type VinylProps = {
   className?: string;
 };
 
-export default function Vinyl({ color, albumArt, size = 384, className }: VinylProps) {
+export default function Vinyl({ color, albumArt, size, className }: VinylProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
   
@@ -73,7 +73,7 @@ export default function Vinyl({ color, albumArt, size = 384, className }: VinylP
 
   return (
     <div 
-      className={`relative transition-all duration-200 ease-in-out ${
+      className={`relative ${sizeClass} transition-all duration-200 ease-in-out ${
         isVisible ? 'opacity-100' : 'opacity-20 scale-75'
       } ${className ?? ""}`} 
       style={containerStyle}

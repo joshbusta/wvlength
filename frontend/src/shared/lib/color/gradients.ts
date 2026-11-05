@@ -1,10 +1,10 @@
-import { deriveColorVariants } from './oklch';
+import { deriveColorVariants, type VariantOptions } from './oklch';
 import { normalizeHexColor } from './hex';
 import { interpolateHexColors } from './hex';
 
 // Linear gradient
-export function buildOklchGradient(baseColor?: string): string {
-  const { lightCss, baseCss, darkCss } = deriveColorVariants(baseColor);
+export function buildOklchGradient(baseColor?: string, options?: VariantOptions): string {
+  const { lightCss, baseCss, darkCss } = deriveColorVariants(baseColor, options);
   return `linear-gradient(180deg, ${lightCss} 0%, ${baseCss} 50%, ${darkCss} 100%)`;
 }
 
