@@ -20,11 +20,7 @@ export {
 // Gradient builders
 export {
   buildOklchGradient,
-  buildOklchHorizontalSpan,
-  buildLinearFromColors,
-  buildOklchRadialGradient,
   buildOklchGrooveGradient,
-  buildOklchCompositeLook,
   generateSmoothGradientStops,
   buildScrollableGradient
 } from './gradients';

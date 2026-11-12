@@ -12,12 +12,6 @@ describe("deriveColorVariants maxLightness", () => {
     expect(capped.base.C).toBeCloseTo(raw.base.C, 5);   // same chroma
   });
 
-  it("leaves a color already under the cap unchanged", () => {
-    // Blue L ≈ 0.47, so its light stop ≈ 0.52 < 0.54. Nothing to cap.
-    expect(deriveColorVariants("#2040e0", { maxLightness: 0.54 }))
-      .toEqual(deriveColorVariants("#2040e0"));
-  });
-
   it("changes nothing when the cap is above the color's lightest stop", () => {
     // Compute the uncapped result first, so the test doesn't
     // assume any particular STOP_STEP or color lightness.

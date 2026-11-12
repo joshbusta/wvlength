@@ -1,5 +1,4 @@
 import { deriveColorVariants, type VariantOptions } from './oklch';
-import { normalizeHexColor } from './hex';
 import { interpolateHexColors } from './hex';
 
 // Linear gradient
@@ -8,46 +7,10 @@ export function buildOklchGradient(baseColor?: string, options?: VariantOptions)
   return `linear-gradient(180deg, ${lightCss} 0%, ${baseCss} 50%, ${darkCss} 100%)`;
 }
 
-// Horizontal two-stop gradient toward light or dark variant
-export function buildOklchHorizontalSpan(
-  baseColor?: string,
-  options?: { toward?: "light" | "dark"; direction?: "to-right" | "to-left" }
-): string {
-  const { lightCss, baseCss, darkCss } = deriveColorVariants(baseColor);
-  const toward = options?.toward ?? "dark";
-  const direction = options?.direction ?? "to-right";
-  const angle = direction === "to-right" ? "90deg" : "270deg";
-  const target = toward === "light" ? lightCss : darkCss;
-  return `linear-gradient(${angle}, ${baseCss} 0%, ${target} 100%)`;
-}
-
-// Build a linear gradient from explicit start/end colors
-export function buildLinearFromColors(
-  startColor: string,
-  endColor: string,
-  direction: "to-right" | "to-left" = "to-right"
-): string {
-  const start = normalizeHexColor(startColor);
-  const end = normalizeHexColor(endColor);
-  const angle = direction === "to-right" ? "90deg" : "270deg";
-  return `linear-gradient(${angle}, ${start} 0%, ${end} 100%)`;
-}
-
-// Radial gradient (sunburst style)
-export function buildOklchRadialGradient(baseColor?: string): string {
-  const { lightCss, baseCss, darkCss } = deriveColorVariants(baseColor);
-  return `radial-gradient(circle, ${lightCss} 0%, ${baseCss} 55%, ${darkCss} 100%)`;
-}
-
 // Repeating groove effect (concentric rings)
 export function buildOklchGrooveGradient(baseColor?: string): string {
   const { baseCss } = deriveColorVariants(baseColor);
   return `repeating-radial-gradient(circle, ${baseCss} 0px, ${baseCss} 6px, transparent 6px, transparent 12px)`;
-}
-
-// Composite look (grooves over a radial base)
-export function buildOklchCompositeLook(baseColor?: string): string {
-  return `${buildOklchGrooveGradient(baseColor)}, ${buildOklchRadialGradient(baseColor)}`;
 }
 
 // Generate smooth gradient stops from an array of colors
