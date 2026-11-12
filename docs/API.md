@@ -426,37 +426,6 @@ curl "http://localhost:3000/api/discogs?type=release&id=789012"
 
 ---
 
-### Get Cached Image List
-
-Retrieve list of locally cached album images.
-
-**Endpoint**: `GET /api/discogs/image/list`
-
-**Parameters**: None
-
-**Example Request**:
-```bash
-curl "http://localhost:3000/api/discogs/image/list"
-```
-
-**Success Response** (200 OK):
-```json
-{
-  "images": [
-    {
-      "id": "123456",
-      "path": "/discogs/123456.jpg"
-    },
-    {
-      "id": "789012",
-      "path": "/discogs/789012.jpg"
-    }
-  ]
-}
-```
-
----
-
 ## Error Handling
 
 ### Standard Error Response Format

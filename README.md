@@ -57,6 +57,10 @@ The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts 
    | `AUTH_GOOGLE_SECRET` | Google OAuth client secret |
    | `DISCOGS_CONSUMER_KEY` | Optional Discogs key |
    | `DISCOGS_CONSUMER_SECRET` | Optional Discogs secret |
+   | `CRON_SECRET` | Bearer token for `/api/cron/billboard` |
+   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | Cloudflare R2 bucket for cached album art |
+
+   After migrating (step 4), run `npm run chart:refresh` once to fill the homepage.
 
    For Google OAuth, add authorized redirect URI:
 
@@ -80,7 +84,7 @@ The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts 
 
 - **Sign-in**: Auth.js with Google; sessions stored in Postgres via the Prisma adapter (`frontend/src/auth.ts`).
 - **Current user**: `GET` / `PATCH` [`/api/me`](docs/API.md) — username (3–20 chars, `[a-z0-9_]`, reserved names blocked) and bio.
-- **Album page**: Discogs master cached locally; reviews listed with optional `myReview` when signed in.
+- **Album page**: Discogs master cached in Postgres, artwork in R2; reviews listed with optional `myReview` when signed in.
 - **Create review**: `POST /api/albums/[masterId]/reviews` — listen-only (null rating/body) or rated review; one review per user per album.
 - **Edit / delete**: `PATCH` / `DELETE /api/reviews/[id]` — owner only (401 / 403 / 404 as documented).
 
@@ -155,6 +159,12 @@ The Next.js app is deployed from the **`frontend`** directory.
    | `AUTH_GOOGLE_SECRET` | Google OAuth client secret |
    | `DISCOGS_CONSUMER_KEY` | Optional |
    | `DISCOGS_CONSUMER_SECRET` | Optional |
+   | `CRON_SECRET` | Random secret; Vercel Cron sends it as a bearer token to `/api/cron/billboard` |
+   | `R2_ACCOUNT_ID` | Cloudflare account ID |
+   | `R2_ACCESS_KEY_ID` | R2 API token access key |
+   | `R2_SECRET_ACCESS_KEY` | R2 API token secret |
+   | `R2_BUCKET` | Bucket name |
+   | `R2_PUBLIC_BASE_URL` | Public bucket origin, no trailing slash |
    | `AUTH_URL` | Optional on Vercel; Auth.js uses `trustHost` so the deployment URL is trusted without setting this |
 
 3. **Database migrations (production)**
@@ -176,9 +186,17 @@ The Next.js app is deployed from the **`frontend`** directory.
 
    Keep `http://localhost:3000/api/auth/callback/google` for local development.
 
-5. **Discogs album art**
+5. **Album art (Cloudflare R2)**
 
-   Committed artwork under `frontend/public/discogs/` is served as local `/discogs/...` paths so color extraction can run without Discogs CDN CORS issues. The image cache API (`/api/discogs/image` and `/api/discogs/image/list`) reads and writes that directory the same way in all environments.
+   Album artwork is stored in a public-read R2 bucket. The server downloads each Discogs image once, uploads it to `albums/{albumId}.jpg`, and saves the public URL and extracted vinyl color on the `Album` row. Before the first deploy:
+
+   - Create the bucket and enable public access (r2.dev subdomain or a custom domain).
+   - Create an R2 API token with object read/write on that bucket.
+   - Set the five `R2_*` variables above. `R2_PUBLIC_BASE_URL` has no trailing slash, and its host must be allowed in `next.config.ts` `images.remotePatterns`.
+
+6. **Weekly chart refresh**
+
+   `vercel.json` schedules `GET /api/cron/billboard` for Wednesdays at 13:00 UTC. Vercel sends `Authorization: Bearer $CRON_SECRET`. After the first deploy, run `npm run chart:refresh` against production (or trigger the cron from the Vercel dashboard) so the homepage is not empty until the next Wednesday.
 
 ## Testing
 
