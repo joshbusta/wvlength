@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function AlbumNotFound() {
   return (
     <main className="min-h-screen px-6 pt-20">
-      <h1 className="text-3xl font-arlon font-extrabold">Album not found</h1>
+      <h1 className="text-3xl font-arlon font-thin">Album not found</h1>
       <p className="mt-2 opacity-70">
         That album doesn’t exist or couldn’t be found in our database.
       </p>

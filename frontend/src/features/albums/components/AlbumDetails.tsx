@@ -49,7 +49,7 @@ export default function AlbumDetails({
         <Link href="/search">← Back to search</Link>
         </p>
         <div>
-            <h1 className="text-3xl font-arlon font-extrabold" id="album-title">{title}</h1>
+            <h1 className="text-3xl font-arlon font-thin" id="album-title">{title}</h1>
             <p className="mt-2 text-xl">{artist}</p>
 
             <dl className="mt-4 space-y-1 text-sm opacity-80">

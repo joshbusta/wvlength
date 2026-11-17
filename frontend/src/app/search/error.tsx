@@ -11,7 +11,7 @@ export default function SearchError({
 }) {
     return (
         <main className="min-h-screen px-6 pt-20">
-            <h1 className="text-3xl font-arlon font-extrabold">Search failed</h1>
+            <h1 className="text-3xl font-arlon font-thin">Search failed</h1>
             <p className="mt-2 opacity-70">
                 {error.message || "Something went wrong loading search."}
             </p>
