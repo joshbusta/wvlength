@@ -129,6 +129,7 @@ export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchP
             size={48}
             color={accent}
             spinning={loading}
+            animateChanges={false}
             className="col-start-1 row-start-1 motion-reduce:[&_.animate-spin]:animate-none"
           />
           <svg viewBox="0 0 24 24" className="z-10 col-start-1 row-start-1 h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
@@ -171,6 +172,7 @@ export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchP
                     color={colors[album.id] ?? NEUTRAL_VINYL_COLOR}
                     albumArt={discogsThumb(album)}
                     spinning={index === hoveredIndex}
+                    animateChanges={false}
                     className="shrink-0 motion-reduce:[&_.animate-spin]:animate-none"
                   />
                   <span className="min-w-0">

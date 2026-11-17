@@ -10,16 +10,24 @@ export type VinylProps = {
   size?: number;
   className?: string;
   spinning?: boolean; // defaults to true
+  /**
+   * Defaults to true: grey placeholder until mounted, then a shrink/fade
+   * whenever color or art changes. False renders props directly with no
+   * placeholder or fade (used where many vinyls change at once, e.g. search).
+   */
+  animateChanges?: boolean;
 };
 
-export default function Vinyl({ color, albumArt, size, className, spinning = true }: VinylProps) {
+export default function Vinyl({ color, albumArt, size, className, spinning = true, animateChanges = true }: VinylProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
-  
+
   // Buffer the display values so we can fade out old vinyl before switching to new
-  const [displayColor, setDisplayColor] = useState(color);
-  const [displayAlbumArt, setDisplayAlbumArt] = useState(albumArt);
-  
+  const [bufferedColor, setDisplayColor] = useState(color);
+  const [bufferedAlbumArt, setDisplayAlbumArt] = useState(albumArt);
+  const displayColor = animateChanges ? bufferedColor : color;
+  const displayAlbumArt = animateChanges ? bufferedAlbumArt : albumArt;
+
   // Ensure consistent color generation between server and client
   const { darkCss } = deriveColorVariants(displayColor);
 
@@ -29,8 +37,8 @@ export default function Vinyl({ color, albumArt, size, className, spinning = tru
 
   // Trigger fade transition when color or albumArt changes
   useEffect(() => {
-    if (!mounted) return;
-    
+    if (!mounted || !animateChanges) return;
+
     // Fade out current vinyl
     setIsVisible(false);
     
@@ -42,7 +50,7 @@ export default function Vinyl({ color, albumArt, size, className, spinning = tru
     }, 100);
     
     return () => clearTimeout(timer);
-  }, [color, albumArt, mounted]);
+  }, [color, albumArt, mounted, animateChanges]);
 
   // Fixed mode: inline px width/height
   // Fluid mode: no inline size, so classees below take over
@@ -61,7 +69,7 @@ export default function Vinyl({ color, albumArt, size, className, spinning = tru
   : "(min-width: 768px) 212px, 55vw";
 
   // Prevent hydration mismatch by not rendering until mounted
-  if (!mounted) {
+  if (!mounted && animateChanges) {
     return (
       <div 
         className={`relative ${sizeClass} ${className ?? ""}`} 
@@ -75,7 +83,7 @@ export default function Vinyl({ color, albumArt, size, className, spinning = tru
   return (
     <div 
       className={`relative ${sizeClass} transition-all duration-200 ease-in-out ${
-        isVisible ? 'opacity-100' : 'opacity-20 scale-75'
+        isVisible || !animateChanges ? 'opacity-100' : 'opacity-20 scale-75'
       } ${className ?? ""}`} 
       style={containerStyle}
     >
