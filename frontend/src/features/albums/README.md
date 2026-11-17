@@ -17,6 +17,7 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
   - `thumbColor.ts` - Search-only color from a 150px Discogs thumb (32x32 downscale, in-memory LRU, nothing stored)
   - `artworkStorage.ts` - R2 upload (`albums/{id}.jpg`)
   - `loadAlbumForPage.ts` - Metadata then visual cache for the album page
+  - `loadBillboardArt.ts` - Billboard `{ color, albumArt }` for the homepage and the search page's starting gradient
   - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
   - `billboard.ts` - Billboard 200 fetch
   - `refreshBillboardChart.ts` - Replace the homepage `BillboardAlbum` set

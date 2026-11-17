@@ -16,8 +16,8 @@ Next.js 15 app (App Router) in `frontend/`. Postgres via Prisma, artwork in Clou
 ## Main flows
 
 - **Album page:** `album/[masterId]/page` → `loadAlbumForPage` → `ensureAlbumCached` (Discogs → `Album` row) → `ensureAlbumVisual` (download → `prepareAlbumArt` → R2 + `dominantColor`)
-- **Homepage:** cron `/api/cron/billboard` → `refreshBillboardChart` → `BillboardAlbum` rows. The page reads the stored colors
-- **Search:** `AlbumSearch` → `useAlbumSearch` → `/api/discogs?type=search` (10 results). Separately, `useThumbColors` sends each result's thumb to `/api/thumb-color` → `getThumbColor`. The colors feed the row vinyls and `SearchGradient` (one blob per row, colors morph through the registered `--blob-color` property)
+- **Homepage:** cron `/api/cron/billboard` → `refreshBillboardChart` → `BillboardAlbum` rows. `app/page` → `loadBillboardArt` reads the stored colors
+- **Search:** `search/page` → `loadBillboardArt` (shuffled; these are the colors shown before results). Then `AlbumSearch` → `useAlbumSearch` → `/api/discogs?type=search` (10 results). Separately, `useThumbColors` sends each result's thumb to `/api/thumb-color` → `getThumbColor`. The colors feed the row vinyls and `SearchGradient` (one blob per row, colors morph through the registered `--blob-color` property)
 
 ## Key decisions
 

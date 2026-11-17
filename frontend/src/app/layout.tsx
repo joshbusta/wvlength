@@ -26,9 +26,16 @@ const arlon = localFont({
   src: [
     {
       path: "../fonts/Arlon_Thin.ttf",
+      weight: "100",
+      style: "normal",
+    },
+    {
+      // Arlon SemiBold (demo cut). font-semibold and heavier resolve here;
+      // normal weight (e.g. the "LENGTH" logo) falls back down to Thin.
+      path: "../fonts/arlon.ttf",
       weight: "600",
-      style: "bold",
-    }
+      style: "normal",
+    },
   ],
   variable: "--font-arlon",
 });

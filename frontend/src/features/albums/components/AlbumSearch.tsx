@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { deriveColorVariants } from "@/shared/lib/color";
 import { useAlbumSearch } from "@/features/discogs/hooks/useAlbumSearch";
 import { discogsThumb, useThumbColors } from "@/features/discogs/hooks/useThumbColors";
 import { NEUTRAL_VINYL_COLOR } from "@/features/albums/services/albumStage";
@@ -10,6 +12,8 @@ import { SearchGradient } from "./SearchGradient";
 
 // Matches the row's `h-18` (4.5rem) so blobs line up with rows.
 const ROW_HEIGHT = 72;
+// Blobs always fill this many slots (the Discogs page size).
+const SLOT_COUNT = 10;
 
 // Discogs master search titles are "Artist - Title".
 function splitTitle(title: string) {
@@ -19,39 +23,138 @@ function splitTitle(title: string) {
     : { artist: title.slice(0, i), name: title.slice(i + 3) };
 }
 
-export function AlbumSearch({ initialQuery = "" }: { initialQuery?: string }) {
+// Small version of the homepage logo wave (AnimatedLogo). Like the logo, the
+// path is redrawn each frame between fixed x endpoints: the left end is cut off
+// at the pill's edge and the right end bobs like a pen drawing the line.
+// ~60 points per frame on requestAnimationFrame, which pauses in background tabs.
+const WAVE_END = 60; // right endpoint in a 64-unit view, inset so the round cap shows
+const WAVELENGTH = 16;
+const AMPLITUDE = 7;
+const WAVE_SPEED = 0.003; // radians per ms, same as the homepage logo
+
+function wavePath(phase: number) {
+  const points: string[] = [];
+  for (let x = 0; x <= WAVE_END; x++) {
+    const y = 12 + Math.sin((x / WAVELENGTH) * 2 * Math.PI + phase) * AMPLITUDE;
+    points.push(`${x},${y.toFixed(2)}`);
+  }
+  return `M ${points.join(" L ")}`;
+}
+
+// Keeps the wave and text dark enough to read on the light glass, whatever the accent.
+const INK_MAX_LIGHTNESS = 0.75;
+
+function SearchWave({ color }: { color: string }) {
+  const pathRef = useRef<SVGPathElement>(null);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = requestAnimationFrame(function draw(now) {
+      pathRef.current?.setAttribute("d", wavePath(now * WAVE_SPEED));
+      frame = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // -ml-5 cancels the form's pl-5 so the wave starts at the pill's edge;
+  // the mask fades the left end so it doesn't run hard into the border.
+  // -mr-3.5 pulls the text in so it starts just after the wave's tip, like
+  // "LENGTH" does on the homepage logo.
+  return (
+    <svg viewBox="0 0 64 24" className="-ml-5 -mr-3.5 h-6 w-16 shrink-0 [mask-image:linear-gradient(to_right,transparent,black_40%)]" aria-hidden>
+      <path ref={pathRef} className="search-wave" d={wavePath(0)} fill="none" strokeWidth={2.5} strokeLinecap="round" style={{ stroke: color }} />
+    </svg>
+  );
+}
+
+type AlbumSearchProps = {
+  initialQuery?: string;
+  /** Shuffled Billboard colors shown before results (and behind slots still loading). */
+  idleColors?: string[];
+};
+
+export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchProps) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialQuery);
   const { results, loading, error } = useAlbumSearch(query);
   const colors = useThumbColors(results);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
+  // Each slot shows its result's color once loaded, otherwise its Billboard color,
+  // so typing morphs straight from chart colors to result colors.
+  const slotColors = Array.from({ length: SLOT_COUNT }, (_, i) => {
+    const album = results[i];
+    return (album && colors[album.id]) || idleColors[i % idleColors.length];
+  });
+  const accent = slotColors[0] ?? NEUTRAL_VINYL_COLOR;
+  // Wave and text share this darkened accent; the vinyl uses the raw accent.
+  const ink = deriveColorVariants(accent, { maxLightness: INK_MAX_LIGHTNESS }).baseCss;
+
+  function openTopResult(e: FormEvent) {
+    e.preventDefault();
+    if (results[0]) router.push(`/album/${results[0].id}`);
+    else inputRef.current?.focus();
+  }
+
   return (
     <main className="relative isolate min-h-screen overflow-x-clip px-6 pt-20">
-      <h1>Search</h1>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search albums…"
-        autoFocus
-        className="mt-3 w-full max-w-xl"
-      />
+      <h1 className="sr-only">Search albums</h1>
 
-      {loading && <p className="mt-4 opacity-70">Searching…</p>}
+      {/* Glass search bar */}
+      <form
+        role="search"
+        onSubmit={openTopResult}
+        className="mx-auto flex h-16 max-w-2xl items-center gap-4 rounded-full border border-white/45 bg-linear-to-r from-white/60 to-white/15 pl-5 pr-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.6)] backdrop-blur-xl backdrop-saturate-150 transition-colors focus-within:border-white/80"
+      >
+        <SearchWave color={ink} />
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search for an album"
+          aria-label="Search albums"
+          autoFocus
+          className="min-w-0 flex-1 bg-transparent font-arlon text-lg font-semibold uppercase tracking-normal outline-none transition-colors duration-700 placeholder:text-current placeholder:opacity-60 motion-reduce:transition-none"
+          style={{ color: ink }}
+        />
+        {/* Vinyl button: the disc spins while loading; the magnifier sits on top,
+            outside the spinning layer, so it stays upright. */}
+        <button
+          type="submit"
+          aria-label="Open top result"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-white transition-transform hover:scale-105 motion-reduce:transition-none"
+        >
+          <Vinyl
+            size={48}
+            color={accent}
+            spinning={loading}
+            className="col-start-1 row-start-1 motion-reduce:[&_.animate-spin]:animate-none"
+          />
+          <svg viewBox="0 0 24 24" className="z-10 col-start-1 row-start-1 h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" aria-hidden>
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4.5 4.5" />
+          </svg>
+        </button>
+      </form>
 
-      {error && (<p className="mt-4 text-red-400"> Couldn&apos;t retrieve album info. {error}</p>)}
+      {/* The spinning vinyl shows loading visually; this announces it to screen readers. */}
+      <p className="sr-only" aria-live="polite">{loading ? "Searching…" : ""}</p>
+
+      {error && (<p className="mx-auto mt-4 max-w-2xl text-red-400"> Couldn&apos;t retrieve album info. {error}</p>)}
 
       {!loading && !error && query.trim().length >= 3 && results.length === 0 && (
-        <p className="mt-4 opacity-70">No albums found.</p>
+        <p className="mx-auto mt-4 max-w-2xl opacity-70">No albums found.</p>
       )}
 
-      <div className="relative mt-4">
+      <div className="relative mt-6">
         <SearchGradient
-          colors={results.map((album) => colors[album.id])}
+          colors={slotColors}
           hoveredIndex={hoveredIndex}
           rowHeight={ROW_HEIGHT}
         />
 
-        <ul className="max-w-xl" onMouseLeave={() => setHoveredIndex(null)}>
+        <ul className="mx-auto max-w-2xl" onMouseLeave={() => setHoveredIndex(null)}>
           {results.map((album, index) => {
             const { artist, name } = splitTitle(album.title);
 

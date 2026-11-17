@@ -1,21 +1,9 @@
-import { prisma } from "@/shared/lib/db";
-import { processColorQueue, type QueueItem } from "@/shared/lib/color/sorting";
+import { processColorQueue } from "@/shared/lib/color/sorting";
+import { loadBillboardArt } from "@/features/albums/services/loadBillboardArt";
 import HomeVisualizer from "@/features/visualizer/components/HomeVisualizer";
 
 
 export default async function Home() {
-
-  const entries = await prisma.billboardAlbum.findMany({
-    include: { album: true },
-  });
-
-  const queue = processColorQueue(
-    entries.flatMap((entry): QueueItem[] => {
-      const color = entry.album.dominantColor;
-      const albumArt = entry.album.cachedArtworkUrl;
-      if (!color || !albumArt) return [];
-      return [{ color, albumArt }];
-    }),
-  );
+  const queue = processColorQueue(await loadBillboardArt());
   return <HomeVisualizer queue={queue} />;
 }

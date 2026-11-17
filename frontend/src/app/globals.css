@@ -94,8 +94,14 @@ body {
   will-change: transform, opacity;
 }
 
+/* Search bar wave: the shape is drawn by JS (AlbumSearch); CSS only fades its color. */
+.search-wave {
+  transition: stroke 700ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .search-blob {
+  .search-blob,
+  .search-wave {
     transition: none;
   }
 }
