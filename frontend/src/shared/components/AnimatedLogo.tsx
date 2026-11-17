@@ -99,6 +99,7 @@ const AnimatedLogo: React.FC = () => {
           className="text-4xl fill-white"
           style={{
             fontFamily: 'var(--font-arlon)',
+            fontWeight: 100, // Thin; without it the browser would pick UltraLight
             fontSize: '120px',
             letterSpacing: '-0.1em',
             opacity: isVisible ? 1 : 0,

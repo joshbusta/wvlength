@@ -30,10 +30,10 @@ const arlon = localFont({
       style: "normal",
     },
     {
-      // Arlon SemiBold (demo cut). font-semibold and heavier resolve here;
-      // normal weight (e.g. the "LENGTH" logo) falls back down to Thin.
-      path: "../fonts/arlon.ttf",
-      weight: "600",
+      // Used by the search input (font-extralight). Text that doesn't set a
+      // weight would fall back to this face, so Arlon text sets one explicitly.
+      path: "../fonts/Arlon-UltraLight.ttf",
+      weight: "200",
       style: "normal",
     },
   ],

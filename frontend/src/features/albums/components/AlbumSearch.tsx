@@ -115,7 +115,7 @@ export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchP
           placeholder="Search for an album"
           aria-label="Search albums"
           autoFocus
-          className="min-w-0 flex-1 bg-transparent font-arlon text-lg font-semibold uppercase tracking-normal outline-none transition-colors duration-700 placeholder:text-current placeholder:opacity-60 motion-reduce:transition-none"
+          className="min-w-0 flex-1 bg-transparent font-arlon text-lg font-extralight uppercase tracking-normal outline-none transition-colors duration-700 placeholder:text-current placeholder:opacity-60 motion-reduce:transition-none"
           style={{ color: ink }}
         />
         {/* Vinyl button: the disc spins while loading; the magnifier sits on top,
