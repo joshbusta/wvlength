@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import { deriveColorVariants } from "@/shared/lib/color";
 import { WHITE_TEXT_MAX_LIGHTNESS } from "@/features/albums/services/albumStage";
 
@@ -18,8 +18,9 @@ type SearchGradientProps = {
  * each slot's color morphs into the new album's color via the registered
  * `--blob-color` property (see `.search-blob` in globals.css).
  * Hover only changes transform and opacity, so it never triggers layout.
+ * Memoized: re-renders only when `colors` (memoized by the caller) or hover change.
  */
-export function SearchGradient({ colors, hoveredIndex, rowHeight }: SearchGradientProps) {
+export const SearchGradient = memo(function SearchGradient({ colors, hoveredIndex, rowHeight }: SearchGradientProps) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10">
       {colors.map((color, index) => {
@@ -40,4 +41,4 @@ export function SearchGradient({ colors, hoveredIndex, rowHeight }: SearchGradie
       })}
     </div>
   );
-}
+});

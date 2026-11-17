@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { DiscogsSearchResult } from "@/features/discogs/types";
 import { deriveColorVariants } from "@/shared/lib/color";
 import { useAlbumSearch } from "@/features/discogs/hooks/useAlbumSearch";
 import { discogsThumb, useThumbColors } from "@/features/discogs/hooks/useThumbColors";
@@ -73,7 +74,54 @@ type AlbumSearchProps = {
   idleColors?: string[];
 };
 
-export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchProps) {
+type SearchResultRowProps = {
+  album: DiscogsSearchResult;
+  index: number;
+  color: string | undefined;
+  hovered: boolean;
+  /** Must be stable (the state setter) or memo stops helping. */
+  onHover: (index: number | null) => void;
+};
+
+/**
+ * One result row. Memoized so a keystroke, hover, or arriving color only
+ * re-renders rows whose own props changed, not all ten vinyls.
+ */
+const SearchResultRow = memo(function SearchResultRow({ album, index, color, hovered, onHover }: SearchResultRowProps) {
+  const { artist, name } = splitTitle(album.title);
+
+  return (
+    <li onMouseEnter={() => onHover(index)}>
+      <Link
+        href={`/album/${album.id}`}
+        onFocus={() => onHover(index)}
+        onBlur={() => onHover(null)}
+        className="flex h-18 items-center gap-4 rounded-lg px-3 transition duration-200 hover:scale-[1.02] hover:bg-white/5 focus-visible:scale-[1.02] focus-visible:bg-white/5 motion-reduce:transition-none"
+      >
+        <Vinyl
+          size={56}
+          color={color ?? NEUTRAL_VINYL_COLOR}
+          albumArt={discogsThumb(album)}
+          spinning={hovered}
+          animateChanges={false}
+          className="shrink-0 motion-reduce:[&_.animate-spin]:animate-none"
+        />
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{name}</span>
+          <span className="block truncate text-sm opacity-70">
+            {artist}
+            {album.year ? ` · ${album.year}` : ""}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+});
+
+// Shared default so a missing prop doesn't create a new array every render.
+const NO_COLORS: string[] = [];
+
+export function AlbumSearch({ initialQuery = "", idleColors = NO_COLORS }: AlbumSearchProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialQuery);
@@ -83,10 +131,16 @@ export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchP
 
   // Each slot shows its result's color once loaded, otherwise its Billboard color,
   // so typing morphs straight from chart colors to result colors.
-  const slotColors = Array.from({ length: SLOT_COUNT }, (_, i) => {
-    const album = results[i];
-    return (album && colors[album.id]) || idleColors[i % idleColors.length];
-  });
+  // Memoized so typing (which only changes `query`) hands SearchGradient the same
+  // array and its memo skips the re-render.
+  const slotColors = useMemo(
+    () =>
+      Array.from({ length: SLOT_COUNT }, (_, i) => {
+        const album = results[i];
+        return (album && colors[album.id]) || idleColors[i % idleColors.length];
+      }),
+    [results, colors, idleColors],
+  );
   const accent = slotColors[0] ?? NEUTRAL_VINYL_COLOR;
   // Wave and text share this darkened accent; the vinyl uses the raw accent.
   const ink = deriveColorVariants(accent, { maxLightness: INK_MAX_LIGHTNESS }).baseCss;
@@ -156,36 +210,16 @@ export function AlbumSearch({ initialQuery = "", idleColors = [] }: AlbumSearchP
         />
 
         <ul className="mx-auto max-w-2xl" onMouseLeave={() => setHoveredIndex(null)}>
-          {results.map((album, index) => {
-            const { artist, name } = splitTitle(album.title);
-
-            return (
-              <li key={album.id} onMouseEnter={() => setHoveredIndex(index)}>
-                <Link
-                  href={`/album/${album.id}`}
-                  onFocus={() => setHoveredIndex(index)}
-                  onBlur={() => setHoveredIndex(null)}
-                  className="flex h-18 items-center gap-4 rounded-lg px-3 transition duration-200 hover:scale-[1.02] hover:bg-white/5 focus-visible:scale-[1.02] focus-visible:bg-white/5 motion-reduce:transition-none"
-                >
-                  <Vinyl
-                    size={56}
-                    color={colors[album.id] ?? NEUTRAL_VINYL_COLOR}
-                    albumArt={discogsThumb(album)}
-                    spinning={index === hoveredIndex}
-                    animateChanges={false}
-                    className="shrink-0 motion-reduce:[&_.animate-spin]:animate-none"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{name}</span>
-                    <span className="block truncate text-sm opacity-70">
-                      {artist}
-                      {album.year ? ` · ${album.year}` : ""}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {results.map((album, index) => (
+            <SearchResultRow
+              key={album.id}
+              album={album}
+              index={index}
+              color={colors[album.id]}
+              hovered={index === hoveredIndex}
+              onHover={setHoveredIndex}
+            />
+          ))}
         </ul>
       </div>
     </main>
