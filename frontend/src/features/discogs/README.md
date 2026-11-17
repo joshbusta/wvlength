@@ -8,6 +8,7 @@ the albums feature (see `features/albums/README.md`).
 
 - **hooks/**
   - `useAlbumSearch.ts` - Client search hook used by the search page
+  - `useThumbColors.ts` - Per-result colors from `/api/thumb-color`, deduped for the session
 
 - **services/**
   - `discogsApi.ts` - Client for the `/api/discogs` proxy route

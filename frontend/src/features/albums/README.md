@@ -7,12 +7,14 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
 - **components/**
   - `AlbumLayout.tsx` - Album page shell: gradient, scroll snap, section sizing
   - `AlbumDetails.tsx` - Title, metadata, tracklist; reviews passed as children
-  - `AlbumSearch.tsx` - Search page UI
+  - `AlbumSearch.tsx` - Search page UI: result rows with mini vinyls
+  - `SearchGradient.tsx` - Color blobs behind the search rows
 
 - **services/** (server-only)
   - `ensureAlbumCached.ts` - Upsert the `Album` row from a Discogs master or release
   - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`
   - `prepareAlbumArt.ts` - Decode with `sharp` and run `analyzeImageColors`
+  - `thumbColor.ts` - Search-only color from a 150px Discogs thumb (32x32 downscale, in-memory LRU, nothing stored)
   - `artworkStorage.ts` - R2 upload (`albums/{id}.jpg`)
   - `loadAlbumForPage.ts` - Metadata then visual cache for the album page
   - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
@@ -38,3 +40,8 @@ joined to `Album` and sorts the stored colors. No color work runs in the browser
 visit to an uncached album pays for one download and extraction.
 `albumStageFromAlbum` turns the row into the vinyl color, art URL, and a
 gradient capped at `WHITE_TEXT_MAX_LIGHTNESS` so white text stays readable.
+
+**Search page.** Search results come from Discogs without colors. Each result's
+`thumb` is sent to `/api/thumb-color`, which calls `getThumbColor`. Responses are
+cached as immutable, since Discogs image URLs never change content. These colors
+are separate from `Album.dominantColor` and can differ slightly from the album page.

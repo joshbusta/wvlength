@@ -9,9 +9,10 @@ export type VinylProps = {
   albumArt?: string;
   size?: number;
   className?: string;
+  spinning?: boolean; // defaults to true
 };
 
-export default function Vinyl({ color, albumArt, size, className }: VinylProps) {
+export default function Vinyl({ color, albumArt, size, className, spinning = true }: VinylProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
   
@@ -78,7 +79,7 @@ export default function Vinyl({ color, albumArt, size, className }: VinylProps) 
       } ${className ?? ""}`} 
       style={containerStyle}
     >
-      <div className="absolute inset-0 rounded-full animate-spin" style={spinStyle}>
+      <div className={`absolute inset-0 rounded-full ${spinning ? "animate-spin" : ""}`} style={spinStyle}>
         {/* Disc base gradient */}
         <div
           className="absolute inset-0 rounded-full"

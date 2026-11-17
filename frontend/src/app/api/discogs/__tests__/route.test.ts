@@ -327,7 +327,7 @@ describe('Discogs API Route', () => {
 
       const fetchUrl = mockFetch.mock.calls[0][0];
       expect(fetchUrl).toContain('type=master');
-      expect(fetchUrl).toContain('per_page=5');
+      expect(fetchUrl).toContain('per_page=10');
     });
 
     it('should default to search type when type is not specified', async () => {

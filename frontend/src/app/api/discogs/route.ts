@@ -81,7 +81,7 @@ export async function GET(req: Request) {
       url = new URL(apiPath);
       url.searchParams.set("q", validatedData.q);
       url.searchParams.set("type", "master");
-      url.searchParams.set("per_page", "5");
+      url.searchParams.set("per_page", "10");
       break;
   }
   

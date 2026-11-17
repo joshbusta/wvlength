@@ -79,3 +79,23 @@ body {
 .animate-slide-in {
   animation: slide-in 0.3s ease-out;
 }
+
+/* Search page gradient. Registering --blob-color as a <color> lets it transition,
+   so each blob morphs to the next album's color instead of snapping. */
+@property --blob-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+.search-blob {
+  background: radial-gradient(closest-side, var(--blob-color), transparent);
+  transition: --blob-color 700ms ease, transform 400ms ease, opacity 400ms ease;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-blob {
+    transition: none;
+  }
+}
