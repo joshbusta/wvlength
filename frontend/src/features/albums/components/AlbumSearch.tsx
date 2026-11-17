@@ -27,16 +27,25 @@ function splitTitle(title: string) {
 // Small version of the homepage logo wave (AnimatedLogo). Like the logo, the
 // path is redrawn each frame between fixed x endpoints: the left end is cut off
 // at the pill's edge and the right end bobs like a pen drawing the line.
-// ~60 points per frame on requestAnimationFrame, which pauses in background tabs.
+// ~120 points per frame on requestAnimationFrame, which pauses in background tabs.
+//
+// Height copied from the logo, relative to the text's 14px cap height
+// (logo: wave 80 tall, caps 78 tall → AMPLITUDE 7.2). The wavelength is looser
+// than the logo's (0.67 × caps ≈ 9.4), which looked cramped in 64px.
 const WAVE_END = 60; // right endpoint in a 64-unit view, inset so the round cap shows
-const WAVELENGTH = 16;
-const AMPLITUDE = 7;
+const WAVELENGTH = 13;
+const AMPLITUDE = 7.2;
 const WAVE_SPEED = 0.003; // radians per ms, same as the homepage logo
+const WAVE_STEP = 0.5; // x step; ~19 points per wavelength keeps the peaks smooth
+// Vertical center in the 24-unit view. 1 below the middle because the input's
+// caps sit low in their line box; this makes the wave overshoot the caps
+// equally (~1px) above and below.
+const WAVE_CENTER = 13;
 
 function wavePath(phase: number) {
   const points: string[] = [];
-  for (let x = 0; x <= WAVE_END; x++) {
-    const y = 12 + Math.sin((x / WAVELENGTH) * 2 * Math.PI + phase) * AMPLITUDE;
+  for (let x = 0; x <= WAVE_END; x += WAVE_STEP) {
+    const y = WAVE_CENTER + Math.sin((x / WAVELENGTH) * 2 * Math.PI + phase) * AMPLITUDE;
     points.push(`${x},${y.toFixed(2)}`);
   }
   return `M ${points.join(" L ")}`;
@@ -59,11 +68,11 @@ function SearchWave({ color }: { color: string }) {
 
   // -ml-5 cancels the form's pl-5 so the wave starts at the pill's edge;
   // the mask fades the left end so it doesn't run hard into the border.
-  // -mr-3.5 pulls the text in so it starts just after the wave's tip, like
-  // "LENGTH" does on the homepage logo.
+  // -mr-4.5 pulls the text in so the first letter starts ~2.5px after the
+  // wave's tip, the same spacing (0.18 × cap height) as "LENGTH" on the logo.
   return (
-    <svg viewBox="0 0 64 24" className="-ml-5 -mr-3.5 h-6 w-16 shrink-0 [mask-image:linear-gradient(to_right,transparent,black_40%)]" aria-hidden>
-      <path ref={pathRef} className="search-wave" d={wavePath(0)} fill="none" strokeWidth={2.5} strokeLinecap="round" style={{ stroke: color }} />
+    <svg viewBox="0 0 64 24" className="-ml-5 -mr-4.5 h-6 w-16 shrink-0 [mask-image:linear-gradient(to_right,transparent,black_40%)]" aria-hidden>
+      <path ref={pathRef} className="search-wave" d={wavePath(0)} fill="none" strokeWidth={1.5} strokeLinecap="round" style={{ stroke: color }} />
     </svg>
   );
 }
@@ -169,7 +178,7 @@ export function AlbumSearch({ initialQuery = "", idleColors = NO_COLORS }: Album
           placeholder="Search for an album"
           aria-label="Search albums"
           autoFocus
-          className="min-w-0 flex-1 bg-transparent font-arlon text-lg font-extralight uppercase tracking-normal [-webkit-text-stroke:0.8px_currentColor] outline-none transition-colors duration-700 placeholder:text-current placeholder:opacity-60 motion-reduce:transition-none"
+          className="min-w-0 flex-1 bg-transparent font-arlon text-[1.35rem] font-extralight uppercase tracking-normal [-webkit-text-stroke:0.8px_currentColor] outline-none transition-colors duration-700 placeholder:text-current placeholder:opacity-60 motion-reduce:transition-none"
           style={{ color: ink }}
         />
         {/* Vinyl button: the disc spins while loading; the magnifier sits on top,
