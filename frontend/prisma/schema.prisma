@@ -74,7 +74,16 @@ model VerificationToken {
 model Album {
   id                String   @id @default(cuid())
   discogsMasterId   Int?     @unique
-  discogsReleaseId  Int?     @unique 
+  discogsReleaseId  Int?     @unique
+  // MusicBrainz release group: the album's identity and URL key.
+  musicbrainzReleaseGroupId String? @unique
+  // First Spotify edition resolved to this album; skips the barcode lookup on the next click.
+  spotifyAlbumId    String?  @unique
+  year              Int?
+  genres            String[] @default([])
+  styles            String[] @default([])
+  // [{ position, title, duration }] from the first official release, stored once.
+  tracks            Json?
   title             String
   artist            String
   artworkUrl        String?

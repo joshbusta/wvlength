@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { DiscogsSearchResult } from "@/features/discogs/types";
+import type { SpotifyAlbum } from "@/features/spotify/types";
 
 // One request per thumb for the whole session, shared by every query.
 // Storing the promise (not the color) also dedupes requests still in flight.
@@ -19,22 +19,25 @@ function fetchThumbColor(thumb: string): Promise<string | null> {
     return request;
 }
 
-/** The result's thumb if it's a real Discogs image (not the spacer placeholder). */
-export function discogsThumb(result: DiscogsSearchResult): string | undefined {
-    return result.thumb?.startsWith("https://i.discogs.com/") ? result.thumb : undefined;
+/**
+ * The 300px cover. Spotify lists images largest first (640, 300, 64); 300 stays
+ * sharp on the 56px search vinyl on 2x screens.
+ */
+export function spotifyThumb(album: SpotifyAlbum): string | undefined {
+    return (album.images.find((image) => image.width === 300) ?? album.images[0])?.url;
 }
 
 /**
- * Colors for search results, keyed by Discogs id. Runs after results render,
+ * Colors for search results, keyed by Spotify album id. Runs after results render,
  * so search speed is unaffected; each color appears as soon as it resolves.
- * Results without an `i.discogs.com` thumb (Discogs' spacer image) get none.
+ * Albums without a cover get none.
  */
-export function useThumbColors(results: DiscogsSearchResult[]) {
-    const [colors, setColors] = useState<Record<number, string>>({});
+export function useThumbColors(results: SpotifyAlbum[]) {
+    const [colors, setColors] = useState<Record<string, string>>({});
 
     useEffect(() => {
         for (const result of results) {
-            const thumb = discogsThumb(result);
+            const thumb = spotifyThumb(result);
             if (!thumb) continue;
 
             fetchThumbColor(thumb).then((color) => {

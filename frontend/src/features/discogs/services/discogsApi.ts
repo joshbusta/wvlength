@@ -1,4 +1,4 @@
-import { DiscogsMaster, DiscogsRelease, DiscogsSearchResponse } from '../types';
+import { DiscogsMaster, DiscogsRelease } from '../types';
 import { withRetry } from '@/shared/utils/retry';
 import { logger } from '@/shared/utils/logger';
 
@@ -29,46 +29,6 @@ export class DiscogsApiClient {
     } finally {
       clearTimeout(timeoutId);
     }
-  }
-
-  /**
-   * Search for albums on Discogs with retry logic
-   */
-  async search(query: string): Promise<DiscogsSearchResponse> {
-    return withRetry(
-      async () => {
-        log.debug('Searching Discogs', { query });
-        
-        const response = await this.fetchWithTimeout(
-          `${this.baseUrl}?type=search&q=${encodeURIComponent(query)}`
-        );
-        
-        if (!response.ok) {
-          const error = new Error(`Search failed: ${response.status}`) as Error & { status: number };
-          error.status = response.status;
-          throw error;
-        }
-        
-        return response.json();
-      },
-      {
-        maxAttempts: 3,
-        delayMs: 1000,
-        shouldRetry: (error: unknown) => {
-          // Retry on network errors and 5xx errors, but not on 4xx client errors
-          if (error instanceof Error && error.name === 'AbortError') return true; // Timeout
-          if (typeof error === 'object' && error !== null && 'status' in error) {
-            const status = (error as { status: number }).status;
-            if (status >= 500) return true; // Server error
-            if (status === 429) return true; // Rate limit (with backoff)
-          }
-          return false;
-        },
-        onRetry: (error, attempt) => {
-          log.warn('Retrying search request', { query, attempt, error });
-        }
-      }
-    );
   }
 
   /**

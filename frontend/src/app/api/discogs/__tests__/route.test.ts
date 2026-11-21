@@ -2,7 +2,6 @@
  * Comprehensive unit tests for Discogs API route handler
  * 
  * Tests API functionality:
- * - Search requests
  * - Master release requests
  * - Release requests
  * - Error handling (400, 429)
@@ -34,79 +33,6 @@ describe('Discogs API Route', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  describe('Search requests', () => {
-    it('should handle valid search requests', async () => {
-      const mockResponse = {
-        results: [
-          { id: 1, title: 'Test Album', artist: 'Test Artist' }
-        ]
-      };
-
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => mockResponse
-      });
-
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
-      const response = await GET(request);
-
-      expect(response.status).toBe(200);
-      const data = await response.json();
-      expect(data).toEqual(mockResponse);
-      
-      // Verify fetch was called with correct URL
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('api.discogs.com/database/search'),
-        expect.any(Object)
-      );
-    });
-
-    it('should return 400 when query parameter is missing', async () => {
-      const request = new Request('http://localhost/api/discogs?type=search');
-      const response = await GET(request);
-
-      expect(response.status).toBe(400);
-      const data = await response.json();
-      expect(data.error).toBe('Validation failed');
-      expect(data.details).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            field: 'q',
-            message: expect.stringContaining('Query parameter'),
-          }),
-        ]),
-      );
-    });
-
-    it('should encode query parameter correctly', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
-      const request = new Request('http://localhost/api/discogs?type=search&q=Pink+Floyd');
-      await GET(request);
-
-      const fetchUrl = mockFetch.mock.calls[0][0];
-      // URLSearchParams preserves + from the query string value "Pink Floyd" as +
-      expect(fetchUrl).toContain('q=Pink+Floyd');
-    });
-
-    it('should include authentication credentials', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
-      await GET(request);
-
-      const fetchUrl = mockFetch.mock.calls[0][0];
-      expect(fetchUrl).toContain('key=test_key');
-      expect(fetchUrl).toContain('secret=test_secret');
-    });
   });
 
   describe('Master release requests', () => {
@@ -205,7 +131,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ message: 'Rate limit exceeded' })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       const response = await GET(request);
 
       expect(response.status).toBe(429);
@@ -220,7 +146,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ message: 'Server error' })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       const response = await GET(request);
 
       expect(response.status).toBe(500);
@@ -249,7 +175,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ results: [] })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       const response = await GET(request);
 
       const cacheControl = response.headers.get('Cache-Control');
@@ -266,7 +192,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ message: 'Rate limit' })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       const response = await GET(request);
 
       const cacheControl = response.headers.get('Cache-Control');
@@ -281,7 +207,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ results: [] })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       await GET(request);
 
       const fetchOptions = mockFetch.mock.calls[0][1];
@@ -294,7 +220,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ results: [] })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       await GET(request);
 
       const fetchOptions = mockFetch.mock.calls[0][1];
@@ -307,7 +233,7 @@ describe('Discogs API Route', () => {
         json: async () => ({ results: [] })
       });
 
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const request = new Request('http://localhost/api/discogs?type=master&id=123');
       await GET(request);
 
       const fetchOptions = mockFetch.mock.calls[0][1];
@@ -315,58 +241,28 @@ describe('Discogs API Route', () => {
     });
   });
 
-  describe('Search parameters', () => {
-    it('should set correct search parameters', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
-      const request = new Request('http://localhost/api/discogs?type=search&q=test');
-      await GET(request);
-
-      const fetchUrl = mockFetch.mock.calls[0][0];
-      expect(fetchUrl).toContain('type=master');
-      expect(fetchUrl).toContain('per_page=10');
-    });
-
-    it('should default to search type when type is not specified', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
-      const request = new Request('http://localhost/api/discogs?q=test');
-      await GET(request);
-
-      const fetchUrl = mockFetch.mock.calls[0][0];
-      expect(fetchUrl).toContain('database/search');
-    });
-  });
-
   describe('Invalid parameter combinations', () => {
-    it('should handle missing query for default search', async () => {
-      const request = new Request('http://localhost/api/discogs');
+    it('should reject a request without a type', async () => {
+      const request = new Request('http://localhost/api/discogs?id=123');
       const response = await GET(request);
 
       expect(response.status).toBe(400);
       const data = await response.json();
       expect(data.error).toBe('Validation failed');
-      expect(data.details).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            field: 'q',
-            message: expect.stringContaining('Query parameter'),
-          }),
-        ]),
-      );
+    });
+
+    it('should reject the removed search type', async () => {
+      const request = new Request('http://localhost/api/discogs?type=search&q=test');
+      const response = await GET(request);
+
+      expect(response.status).toBe(400);
     });
 
     it('should reject invalid type', async () => {
       const request = new Request('http://localhost/api/discogs?type=invalid&q=test');
       const response = await GET(request);
 
-      // Discriminated union only allows search | master | release
+      // Discriminated union only allows master | release
       expect(response.status).toBe(400);
       const data = await response.json();
       expect(data.error).toBe('Validation failed');
@@ -374,19 +270,6 @@ describe('Discogs API Route', () => {
   });
 
   describe('URL encoding', () => {
-    it('should handle special characters in query', async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ results: [] })
-      });
-
-      const request = new Request('http://localhost/api/discogs?type=search&q=Pink+Floyd+%26+More');
-      await GET(request);
-
-      const fetchUrl = mockFetch.mock.calls[0][0];
-      expect(fetchUrl).toBeTruthy();
-    });
-
     it('should handle numeric IDs correctly', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,

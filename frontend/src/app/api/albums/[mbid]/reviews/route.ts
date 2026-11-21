@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
+    import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";
-import { getDiscogsMaster, DiscogsMasterError } from "@/features/discogs/services/getDiscogsMaster";
-import { ensureAlbumCached } from "@/features/albums/services/ensureAlbumCached";
+import { isMbid, MusicBrainzError } from "@/features/musicbrainz/services/musicbrainz";
+import { ensureReleaseGroupCached } from "@/features/albums/services/ensureAlbumCached";
 import { reviewBodySchema } from "@/features/reviews/schemas";
 import { serializeReview } from "@/features/reviews/serialize";
 
-type Params = { params: Promise<{ masterId: string }> };
+type Params = { params: Promise<{ mbid: string }> };
 
 function isUniqueConstraintError(err: unknown): boolean {
     return (
@@ -16,11 +16,10 @@ function isUniqueConstraintError(err: unknown): boolean {
 
 
 export async function POST(req: Request, { params }: Params) {
-    const { masterId: raw } = await params;
-    const masterId = Number(raw);
+    const { mbid } = await params;
 
-    if (!Number.isInteger(masterId) || masterId <= 0) {
-        return NextResponse.json({ error: "Invalid Master ID"}, { status: 400});
+    if (!isMbid(mbid)) {
+        return NextResponse.json({ error: "Invalid album ID"}, { status: 400});
     }
 
     const user = await getCurrentUser();
@@ -49,24 +48,17 @@ export async function POST(req: Request, { params }: Params) {
         );
     }
 
-    let album = await prisma.album.findUnique({
-        where: { discogsMasterId: masterId },
-    });
-
-    if (!album) {
-        try {
-            const master = await getDiscogsMaster(masterId);
-            album = await ensureAlbumCached(master);
-    
-        } catch(err) {
-            if (err instanceof DiscogsMasterError && err.status === 404) {
-                return NextResponse.json({ error: "Album not found"}, { status: 404});
-            }
-            if (err instanceof DiscogsMasterError && err.status === 429) {
-                return NextResponse.json({ error: err.message}, {status: 429});
-            }
-            throw err;
+    let album;
+    try {
+        album = await ensureReleaseGroupCached(mbid);
+    } catch(err) {
+        if (err instanceof MusicBrainzError && err.status === 404) {
+            return NextResponse.json({ error: "Album not found"}, { status: 404});
         }
+        if (err instanceof MusicBrainzError && err.status === 503) {
+            return NextResponse.json({ error: "MusicBrainz is busy. Please try again in a moment."}, {status: 503});
+        }
+        throw err;
     }
     try {
         const review = await prisma.review.create({
@@ -81,7 +73,7 @@ export async function POST(req: Request, { params }: Params) {
                 user: { select: { id: true, username: true, image: true } },
             },
             });
-      
+
         return NextResponse.json(
             { review: serializeReview(review) },
             { status: 201 },

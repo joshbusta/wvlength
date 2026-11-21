@@ -1,7 +1,57 @@
 import "server-only";
 import { prisma } from "@/shared/lib/db";
+import type { Album } from "@/generated/prisma/client";
 import type { DiscogsMaster, DiscogsRelease } from "@/features/discogs/types";
 import { primaryArtist, primaryArtwork } from "@/features/discogs/services/masterFields";
+import {
+  coverArtUrl,
+  getReleaseGroup,
+  getReleaseGroupTracks,
+} from "@/features/musicbrainz/services/musicbrainz";
+import type { AlbumDetailsTrack } from "../components/AlbumDetails";
+
+function formatDuration(ms: number | null): string | undefined {
+  if (ms == null) return undefined;
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Album row for a MusicBrainz release group, created on first request.
+ *
+ * Reads the database first. MusicBrainz is called only when the row is missing
+ * (two requests: the group, then its tracklist), so page views never wait on
+ * its rate limit. Stored rows are not refreshed.
+ *
+ * @throws MusicBrainzError when the group can't be fetched (404 = unknown MBID)
+ */
+export async function ensureReleaseGroupCached(mbid: string): Promise<Album> {
+  const existing = await prisma.album.findUnique({ where: { musicbrainzReleaseGroupId: mbid } });
+  if (existing) return existing;
+
+  const rg = await getReleaseGroup(mbid);
+  const tracks: AlbumDetailsTrack[] = (await getReleaseGroupTracks(rg)).map((track) => {
+    const duration = formatDuration(track.durationMs);
+    return { position: track.position, title: track.title, ...(duration ? { duration } : {}) };
+  });
+  const data = {
+    // rg.id, not mbid: MusicBrainz answers a merged ID with the surviving group.
+    musicbrainzReleaseGroupId: rg.id,
+    title: rg.title,
+    artist: (rg["artist-credit"] ?? []).map((credit) => credit.name + (credit.joinphrase ?? "")).join(""),
+    year: Number.parseInt(rg["first-release-date"]?.slice(0, 4) ?? "", 10) || null,
+    genres: [...(rg.genres ?? [])].sort((a, b) => b.count - a.count).map((genre) => genre.name),
+    tracks,
+    artworkUrl: coverArtUrl(rg.id),
+  };
+
+  // Upsert, not create: two first visits can race here; the later one is a no-op.
+  return prisma.album.upsert({
+    where: { musicbrainzReleaseGroupId: rg.id },
+    create: data,
+    update: {},
+  });
+}
 
 export function visualFieldsForArtworkChange(previousUrl: string | null, nextUrl: string | null ): {
   dominantColor: null;

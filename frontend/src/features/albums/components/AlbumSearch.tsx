@@ -3,26 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { DiscogsSearchResult } from "@/features/discogs/types";
+import type { SpotifyAlbum } from "@/features/spotify/types";
 import { deriveColorVariants } from "@/shared/lib/color";
-import { useAlbumSearch } from "@/features/discogs/hooks/useAlbumSearch";
-import { discogsThumb, useThumbColors } from "@/features/discogs/hooks/useThumbColors";
+import { useAlbumSearch } from "@/features/spotify/hooks/useAlbumSearch";
+import { spotifyThumb, useThumbColors } from "@/features/spotify/hooks/useThumbColors";
 import { NEUTRAL_VINYL_COLOR } from "@/features/albums/services/albumStage";
 import Vinyl from "@/features/visualizer/components/Vinyl";
 import { SearchGradient } from "./SearchGradient";
 
 // Matches the row's `h-18` (4.5rem) so blobs line up with rows.
 const ROW_HEIGHT = 72;
-// Blobs always fill this many slots (the Discogs page size).
+// Blobs always fill this many slots (the Spotify page size).
 const SLOT_COUNT = 10;
 
-// Discogs master search titles are "Artist - Title".
-function splitTitle(title: string) {
-  const i = title.indexOf(" - ");
-  return i === -1
-    ? { artist: "", name: title }
-    : { artist: title.slice(0, i), name: title.slice(i + 3) };
-}
+// Results open through the resolver, which maps the Spotify album to its
+// MusicBrainz release group and redirects to /album/[mbid].
+const albumHref = (album: SpotifyAlbum) => `/album/spotify/${album.id}`;
 
 // Small version of the homepage logo wave (AnimatedLogo). Like the logo, the
 // path is redrawn each frame between fixed x endpoints: the left end is cut off
@@ -84,7 +80,7 @@ type AlbumSearchProps = {
 };
 
 type SearchResultRowProps = {
-  album: DiscogsSearchResult;
+  album: SpotifyAlbum;
   index: number;
   color: string | undefined;
   hovered: boolean;
@@ -97,32 +93,49 @@ type SearchResultRowProps = {
  * re-renders rows whose own props changed, not all ten vinyls.
  */
 const SearchResultRow = memo(function SearchResultRow({ album, index, color, hovered, onHover }: SearchResultRowProps) {
-  const { artist, name } = splitTitle(album.title);
+  const artist = album.artists.map((a) => a.name).join(", ");
+  const year = album.release_date.slice(0, 4);
 
   return (
-    <li onMouseEnter={() => onHover(index)}>
+    <li onMouseEnter={() => onHover(index)} className="flex items-center gap-2">
       <Link
-        href={`/album/${album.id}`}
+        href={albumHref(album)}
         onFocus={() => onHover(index)}
         onBlur={() => onHover(null)}
-        className="flex h-18 items-center gap-4 rounded-lg px-3 transition duration-200 hover:scale-[1.02] hover:bg-white/5 focus-visible:scale-[1.02] focus-visible:bg-white/5 motion-reduce:transition-none"
+        className="flex h-18 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 transition duration-200 hover:scale-[1.02] hover:bg-white/5 focus-visible:scale-[1.02] focus-visible:bg-white/5 motion-reduce:transition-none"
       >
         <Vinyl
           size={56}
           color={color ?? NEUTRAL_VINYL_COLOR}
-          albumArt={discogsThumb(album)}
+          albumArt={spotifyThumb(album)}
           spinning={hovered}
           animateChanges={false}
           className="shrink-0 motion-reduce:[&_.animate-spin]:animate-none"
         />
         <span className="min-w-0">
-          <span className="block truncate font-medium">{name}</span>
+          <span className="block truncate font-medium">{album.name}</span>
           <span className="block truncate text-sm opacity-70">
             {artist}
-            {album.year ? ` · ${album.year}` : ""}
+            {year ? ` · ${year}` : ""}
           </span>
         </span>
       </Link>
+      {/* Spotify's terms require metadata and art to link back to Spotify. */}
+      <a
+        href={album.external_urls.spotify}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Open ${album.name} in Spotify`}
+        className="flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-xs opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+      >
+        {/* Official icon used as a mask so it takes the text color: black in
+            light mode, near-white in dark (Spotify allows black or white). */}
+        <span
+          aria-hidden
+          className="h-4 w-4 bg-current [mask:url(/spotify/Spotify_Primary_Logo_RGB_Black.png)_center/contain_no-repeat]"
+        />
+        Open in Spotify
+      </a>
     </li>
   );
 });
@@ -156,7 +169,7 @@ export function AlbumSearch({ initialQuery = "", idleColors = NO_COLORS }: Album
 
   function openTopResult(e: FormEvent) {
     e.preventDefault();
-    if (results[0]) router.push(`/album/${results[0].id}`);
+    if (results[0]) router.push(albumHref(results[0]));
     else inputRef.current?.focus();
   }
 

@@ -3,11 +3,6 @@ import { env } from "@/config/env";
 import { z } from "zod";
 
 // Validation schemas
-const searchSchema = z.object({
-  type: z.literal("search"),
-  q: z.string().min(1, "Query parameter is required and must not be empty")
-});
-
 const masterSchema = z.object({
   type: z.literal("master"),
   id: z.string().regex(/^\d+$/, "Master ID must be a valid number")
@@ -20,7 +15,6 @@ const releaseSchema = z.object({
 
 // Combined schema with discriminated union
 const requestSchema = z.discriminatedUnion("type", [
-  searchSchema,
   masterSchema,
   releaseSchema
 ]);
@@ -29,16 +23,11 @@ const requestSchema = z.discriminatedUnion("type", [
 export async function GET(req: Request) {
   // URL search params
   const { searchParams } = new URL(req.url);
-  const type = searchParams.get("type") || "search";
-  const q = searchParams.get("q") || "";
+  const type = searchParams.get("type") || "";
   const id = searchParams.get("id") || "";
   
   // Validate request parameters
-  const validationResult = requestSchema.safeParse({
-    type,
-    q: type === "search" ? q : undefined,
-    id: type === "master" || type === "release" ? id : undefined
-  });
+  const validationResult = requestSchema.safeParse({ type, id });
   
   if (!validationResult.success) {
     const errors = validationResult.error.issues.map(issue => ({
@@ -74,14 +63,6 @@ export async function GET(req: Request) {
     case "release":
       apiPath = `https://api.discogs.com/releases/${validatedData.id}`;
       url = new URL(apiPath);
-      break;
-    
-    case "search":
-      apiPath = "https://api.discogs.com/database/search";
-      url = new URL(apiPath);
-      url.searchParams.set("q", validatedData.q);
-      url.searchParams.set("type", "master");
-      url.searchParams.set("per_page", "10");
       break;
   }
   

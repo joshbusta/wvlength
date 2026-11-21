@@ -14,7 +14,7 @@ const cache = new Map<string, string>();
  * analysis and nothing is stored in R2 or the database. The result can differ
  * slightly from the album page's full-resolution `dominantColor`.
  *
- * @param thumbUrl : An `https://i.discogs.com` thumbnail URL (validated by the route)
+ * @param thumbUrl : An `https://i.scdn.co` cover URL (validated by the route)
  * @returns `#rrggbb`
  * @throws When the download fails or sharp cannot decode the image
  */

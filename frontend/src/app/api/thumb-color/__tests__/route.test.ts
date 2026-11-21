@@ -20,7 +20,7 @@ describe("GET /api/thumb-color", () => {
   it("returns the color with an immutable cache header", async () => {
     getThumbColor.mockResolvedValueOnce("#e02040");
 
-    const res = await GET(req("https://i.discogs.com/abc.jpg"));
+    const res = await GET(req("https://i.scdn.co/image/abc"));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ color: "#e02040" });
@@ -29,8 +29,9 @@ describe("GET /api/thumb-color", () => {
 
   it.each([
     ["missing", undefined],
-    ["non-Discogs host", "https://evil.com/x.jpg"],
-    ["plain http", "http://i.discogs.com/x.jpg"],
+    ["non-Spotify host", "https://evil.com/x.jpg"],
+    ["Discogs host (no longer allowed)", "https://i.discogs.com/x.jpg"],
+    ["plain http", "http://i.scdn.co/image/x"],
     ["not a URL", "nope"],
   ])("rejects %s with 400", async (_label, u) => {
     const res = await GET(req(u));
@@ -42,7 +43,7 @@ describe("GET /api/thumb-color", () => {
   it("returns 502 when the thumbnail can't be read", async () => {
     getThumbColor.mockRejectedValueOnce(new Error("boom"));
 
-    const res = await GET(req("https://i.discogs.com/broken.jpg"));
+    const res = await GET(req("https://i.scdn.co/image/broken"));
 
     expect(res.status).toBe(502);
   });

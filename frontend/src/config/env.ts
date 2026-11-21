@@ -11,6 +11,11 @@ interface EnvConfig {
     consumerSecret?: string;
     hasCredentials: boolean;
   };
+  spotify: {
+    clientId?: string;
+    clientSecret?: string;
+    hasCredentials: boolean;
+  };
   auth: {
     secretConfigured: boolean;
     googleIdConfigured: boolean;
@@ -58,6 +63,14 @@ function validateEnv(): EnvConfig {
       hasCredentials: !!(
         process.env.DISCOGS_CONSUMER_KEY &&
         process.env.DISCOGS_CONSUMER_SECRET
+      ),
+    },
+    spotify: {
+      clientId: process.env.SPOTIFY_CLIENT_ID,
+      clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
+      hasCredentials: !!(
+        process.env.SPOTIFY_CLIENT_ID &&
+        process.env.SPOTIFY_CLIENT_SECRET
       ),
     },
     auth: {
@@ -130,6 +143,16 @@ function validateEnv(): EnvConfig {
     log.info('Discogs API credentials configured');
   }
   
+  if (!config.spotify.hasCredentials) {
+    log.warn(
+      'Spotify credentials not configured. ' +
+        'Album search will not work until SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are set. ' +
+        'See frontend/.env.example.'
+    );
+  } else {
+    log.info('Spotify credentials configured');
+  }
+
   if (!config.r2.hasCredentials) {
     log.warn(
       'R2 credentials not fully configured. ' +

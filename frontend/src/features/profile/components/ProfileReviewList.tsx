@@ -62,12 +62,12 @@ export function ProfileReviewList({ reviews }: Props) {
   return (
     <ul className="mt-4 space-y-4">
       {reviews.map((review) => {
-        const masterId = review.album.discogsMasterId;
+        const mbid = review.album.musicbrainzReleaseGroupId;
 
         return (
           <li key={review.id}>
-            {masterId != null ? (
-              <Link href={`/album/${masterId}`} className="flex gap-3">
+            {mbid != null ? (
+              <Link href={`/album/${mbid}`} className="flex gap-3">
                 <ReviewCard review={review} />
               </Link>
             ) : (

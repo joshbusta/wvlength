@@ -26,6 +26,19 @@ const nextConfig: NextConfig = {
         port: "",
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'i.scdn.co',
+        port: "",
+        pathname: '/image/**',
+      },
+      {
+        // Cover Art Archive (profile review thumbnails). It redirects to archive.org.
+        protocol: 'https',
+        hostname: 'coverartarchive.org',
+        port: "",
+        pathname: '/release-group/**',
+      },
       ...(r2Pattern ? [r2Pattern] : []),
     ],
   },

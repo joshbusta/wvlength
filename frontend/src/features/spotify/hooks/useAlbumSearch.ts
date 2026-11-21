@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { discogsApi } from "@/features/discogs/services/discogsApi";
-import type { DiscogsSearchResult } from "@/features/discogs/types";
+import type { SpotifyAlbum } from "@/features/spotify/types";
 
 export function useAlbumSearch(query: string) {
-    const [results, setResults] = useState<DiscogsSearchResult[]>([]);
+    const [results, setResults] = useState<SpotifyAlbum[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -23,8 +22,10 @@ export function useAlbumSearch(query: string) {
             setLoading(true);
             setError(null);
             try {
-                const data = await discogsApi.search(q);
-                if (!cancelled) setResults(data.results ?? []);
+                const res = await fetch(`/api/spotify?q=${encodeURIComponent(q)}`);
+                if (!res.ok) throw new Error(`Search failed: ${res.status}`);
+                const data: { results: SpotifyAlbum[] } = await res.json();
+                if (!cancelled) setResults(data.results);
             } catch (e) {
                 if (!cancelled) {
                     setResults([]);

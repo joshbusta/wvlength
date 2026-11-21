@@ -1,14 +1,11 @@
 # Discogs Feature
 
-Discogs API access: search, master and release lookups, and field helpers.
+Discogs API access: master and release lookups, and field helpers. Album search
+moved to `features/spotify`.
 This feature does not store images. Album art is cached in Cloudflare R2 by
 the albums feature (see `features/albums/README.md`).
 
 ## Structure
-
-- **hooks/**
-  - `useAlbumSearch.ts` - Client search hook used by the search page
-  - `useThumbColors.ts` - Per-result colors from `/api/thumb-color`, deduped for the session
 
 - **services/**
   - `discogsApi.ts` - Client for the `/api/discogs` proxy route
@@ -19,5 +16,5 @@ the albums feature (see `features/albums/README.md`).
 
 ## Images
 
-- Search results show Discogs CDN thumbnails (`i.discogs.com`) through `next/image`. The host is allowed in `next.config.ts`.
+- Profile review lists still show the raw Discogs image (`i.discogs.com`) through `next/image`. The host is allowed in `next.config.ts`.
 - Album pages and the homepage use the R2 copy in `Album.cachedArtworkUrl`. They do not load Discogs images directly.
