@@ -36,7 +36,7 @@ export default async function PublicProfilePage({ params }: Props) {
         include: {
             album: {
                 select: {
-                    musicbrainzReleaseGroupId: true,
+                    id: true,
                     title: true,
                     artist: true,
                     artworkUrl: true,

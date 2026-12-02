@@ -6,7 +6,7 @@ export function serializeProfileReview(review: {
     createdAt: Date;
     updatedAt: Date;
     album: {
-        musicbrainzReleaseGroupId: string | null;
+        id: string;
         title: string;
         artist: string;
         artworkUrl: string | null;
@@ -20,7 +20,7 @@ export function serializeProfileReview(review: {
         createdAt: review.createdAt.toISOString(),
         updatedAt: review.updatedAt.toISOString(),
         album: {
-            musicbrainzReleaseGroupId: review.album.musicbrainzReleaseGroupId,
+            id: review.album.id,
             title: review.album.title,
             artist: review.album.artist,
             artworkUrl: review.album.artworkUrl,

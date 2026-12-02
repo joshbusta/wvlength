@@ -61,23 +61,13 @@ export function ProfileReviewList({ reviews }: Props) {
 
   return (
     <ul className="mt-4 space-y-4">
-      {reviews.map((review) => {
-        const mbid = review.album.musicbrainzReleaseGroupId;
-
-        return (
-          <li key={review.id}>
-            {mbid != null ? (
-              <Link href={`/album/${mbid}`} className="flex gap-3">
-                <ReviewCard review={review} />
-              </Link>
-            ) : (
-              <div className="flex gap-3">
-                <ReviewCard review={review} />
-              </div>
-            )}
-          </li>
-        );
-      })}
+      {reviews.map((review) => (
+        <li key={review.id}>
+          <Link href={`/album/${review.album.id}`} className="flex gap-3">
+            <ReviewCard review={review} />
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

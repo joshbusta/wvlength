@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import type { SerializedReview } from "../serialize";
 
 type Props = {
-    mbid: string;
+    albumId: string;
     myReview: SerializedReview | null;
     isSignedIn: boolean;
     signInSlot?: React.ReactNode;
 };
 
 export function ReviewForm({
-    mbid,
+    albumId,
     myReview,
     isSignedIn,
     signInSlot,
@@ -72,7 +72,7 @@ export function ReviewForm({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             })
-            : await fetch(`/api/albums/${mbid}/reviews`, {
+            : await fetch(`/api/albums/${albumId}/reviews`, {
                 method: "POST",
                 headers: {"Content-Type": "application/json" },
                 body: JSON.stringify(payload),

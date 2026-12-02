@@ -38,11 +38,12 @@ are already set. Clear `dominantColor` to force re-extraction.
 `BillboardAlbum` rows with the current top 10. The homepage reads those rows
 joined to `Album` and sorts the stored colors. No color work runs in the browser.
 
-**Album page.** `/album/[mbid]` → `loadAlbumForPage` caches metadata (two
-MusicBrainz requests: the release group and its tracklist), then the visual. The
-page renders entirely from the `Album` row, so only the first visit to an album
-calls MusicBrainz and pays for one download and extraction. Search results reach
-it through `/album/spotify/[id]`, which maps the Spotify album to its MBID.
+**Album page.** `/album/[id]` is keyed by our own `Album.id`. `loadAlbumForPage`
+reads the row (404 if missing) and caches the visual on the first view. It never
+calls MusicBrainz. Rows are created by the import routes, which then redirect to
+`/album/[id]`: `/album/mb/[mbid]` (`ensureReleaseGroupCached`, two MusicBrainz
+requests: the release group and its tracklist) and `/album/spotify/[id]`, which
+maps the Spotify album to its MBID first.
 `albumStageFromAlbum` turns the row into the vinyl color, art URL, and a
 gradient capped at `WHITE_TEXT_MAX_LIGHTNESS` so white text stays readable.
 

@@ -14,7 +14,7 @@ const SPOTIFY_ID = /^[0-9A-Za-z]{22}$/;
 
 /**
  * Search results land here. Maps a Spotify album to its MusicBrainz release
- * group and redirects to /album/[mbid], so album URLs and reviews never depend
+ * group and redirects to /album/[id], so album URLs and reviews never depend
  * on Spotify.
  *
  * Known edition: one DB read, then redirect.
@@ -31,17 +31,17 @@ export default async function SpotifyAlbumRedirect({ params }: Props) {
 
   const known = await prisma.album.findUnique({
     where: { spotifyAlbumId: spotifyId },
-    select: { musicbrainzReleaseGroupId: true },
+    select: { id: true },
   });
-  if (known?.musicbrainzReleaseGroupId) {
-    redirect(`/album/${known.musicbrainzReleaseGroupId}`);
+  if (known) {
+    redirect(`/album/${known.id}`);
   }
 
   let spotifyAlbum;
-  let mbid: string | null;
+  let albumId: string | null = null;
   try {
     spotifyAlbum = await getAlbum(spotifyId);
-    mbid = await resolveReleaseGroupId({
+    const mbid = await resolveReleaseGroupId({
       upc: spotifyAlbum.external_ids?.upc,
       title: spotifyAlbum.name,
       artist: spotifyAlbum.artists[0]?.name ?? "",
@@ -49,7 +49,7 @@ export default async function SpotifyAlbumRedirect({ params }: Props) {
 
     if (mbid) {
       const album = await ensureReleaseGroupCached(mbid);
-      mbid = album.musicbrainzReleaseGroupId;
+      albumId = album.id;
       // Only the first edition resolved is remembered, so a second edition
       // (explicit/clean) never overwrites it. It just resolves again next time.
       await prisma.album.updateMany({
@@ -68,8 +68,8 @@ export default async function SpotifyAlbumRedirect({ params }: Props) {
   }
 
   // redirect() throws, so it stays outside the try above.
-  if (mbid) {
-    redirect(`/album/${mbid}`);
+  if (albumId) {
+    redirect(`/album/${albumId}`);
   }
 
   const artist = spotifyAlbum.artists.map((a) => a.name).join(", ");

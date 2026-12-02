@@ -1,7 +1,5 @@
 import { notFound } from "next/navigation";
-import { isMbid, MusicBrainzError } from "@/features/musicbrainz/services/musicbrainz";
 import { loadAlbumForPage } from "@/features/albums/services/loadAlbumForPage";
-import type { Album } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";
 import { serializeReview, SerializedReview } from "@/features/reviews/serialize";
@@ -12,32 +10,20 @@ import { albumStageFromAlbum } from "@/features/albums/services/albumStage";
 import AlbumStage from "@/features/visualizer/components/AlbumStage";
 import AlbumDetails, { type AlbumDetailsTrack } from "@/features/albums/components/AlbumDetails";
 import AlbumLayout from "@/features/albums/components/AlbumLayout";
-import { MusicBrainzBusy } from "@/features/albums/components/MusicBrainzBusy";
 
 
 type Props = {
-  params: Promise<{ mbid: string }>;
+  params: Promise<{ id: string }>;
 };
 
+// Renders only from the Album row. Rows are created by the import routes
+// (/album/mb/[mbid], /album/spotify/[spotifyId]), which redirect here.
 export default async function AlbumPage({ params }: Props) {
-  const { mbid } = await params;
+  const { id } = await params;
 
-  if (!isMbid(mbid)) {
+  const album = await loadAlbumForPage(id);
+  if (!album) {
     notFound();
-  }
-
-  let album: Album;
-  try {
-    album = await loadAlbumForPage(mbid);
-  } catch (err) {
-    if (err instanceof MusicBrainzError && err.status === 404) {
-      notFound();
-    }
-    // Only reached on a first visit (cached albums never call MusicBrainz).
-    if (err instanceof MusicBrainzError && err.status === 503) {
-      return <MusicBrainzBusy />;
-    }
-    throw err;
   }
 
   const user = await getCurrentUser();
@@ -71,7 +57,7 @@ export default async function AlbumPage({ params }: Props) {
         <h2 className="text-xl font-semibold">Reviews</h2>
           <div className="mt-4">
           <ReviewForm
-            mbid={mbid}
+            albumId={album.id}
             myReview={myReview}
             isSignedIn={!!user}
             signInSlot={
@@ -79,7 +65,7 @@ export default async function AlbumPage({ params }: Props) {
                 action={async () => {
                   "use server";
                   await signIn("google", {
-                    redirectTo: `/album/${mbid}`,
+                    redirectTo: `/album/${id}`,
                   });
                 }}
               >

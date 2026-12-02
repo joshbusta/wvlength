@@ -1,12 +1,10 @@
     import { NextResponse } from "next/server";
 import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";
-import { isMbid, MusicBrainzError } from "@/features/musicbrainz/services/musicbrainz";
-import { ensureReleaseGroupCached } from "@/features/albums/services/ensureAlbumCached";
 import { reviewBodySchema } from "@/features/reviews/schemas";
 import { serializeReview } from "@/features/reviews/serialize";
 
-type Params = { params: Promise<{ mbid: string }> };
+type Params = { params: Promise<{ id: string }> };
 
 function isUniqueConstraintError(err: unknown): boolean {
     return (
@@ -16,11 +14,7 @@ function isUniqueConstraintError(err: unknown): boolean {
 
 
 export async function POST(req: Request, { params }: Params) {
-    const { mbid } = await params;
-
-    if (!isMbid(mbid)) {
-        return NextResponse.json({ error: "Invalid album ID"}, { status: 400});
-    }
+    const { id } = await params;
 
     const user = await getCurrentUser();
     if (!user) {
@@ -48,17 +42,10 @@ export async function POST(req: Request, { params }: Params) {
         );
     }
 
-    let album;
-    try {
-        album = await ensureReleaseGroupCached(mbid);
-    } catch(err) {
-        if (err instanceof MusicBrainzError && err.status === 404) {
-            return NextResponse.json({ error: "Album not found"}, { status: 404});
-        }
-        if (err instanceof MusicBrainzError && err.status === 503) {
-            return NextResponse.json({ error: "MusicBrainz is busy. Please try again in a moment."}, {status: 503});
-        }
-        throw err;
+    // The album page created this row before anyone could open the review form.
+    const album = await prisma.album.findUnique({ where: { id }, select: { id: true } });
+    if (!album) {
+        return NextResponse.json({ error: "Album not found"}, { status: 404});
     }
     try {
         const review = await prisma.review.create({

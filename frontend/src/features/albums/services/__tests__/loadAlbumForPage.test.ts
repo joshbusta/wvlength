@@ -1,22 +1,22 @@
 /**
  * loadAlbumForPage — album page cache policy.
  *
- * Proves a metadata failure propagates (the page renders from the row),
- * a visual failure returns the metadata row, and a successful visual
- * write returns that updated row.
+ * Proves an unknown id returns null without touching visuals (the page 404s),
+ * a visual failure returns the stored row, and a successful visual write
+ * returns that updated row.
  *
- * Out of scope: MusicBrainz fetches, JPEG bytes, and R2 uploads.
+ * Out of scope: JPEG bytes and R2 uploads.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Album } from "@/generated/prisma/client";
 
 vi.mock("server-only", () => ({}));
 
-const mockEnsureReleaseGroupCached = vi.fn();
+const mockFindUnique = vi.fn();
 const mockEnsureAlbumVisual = vi.fn();
 
-vi.mock("../ensureAlbumCached", () => ({
-  ensureReleaseGroupCached: (...args: unknown[]) => mockEnsureReleaseGroupCached(...args),
+vi.mock("@/shared/lib/db", () => ({
+  prisma: { album: { findUnique: (...args: unknown[]) => mockFindUnique(...args) } },
 }));
 
 vi.mock("../ensureAlbumVisual", () => ({
@@ -52,7 +52,7 @@ function visualAlbum(): Album {
 
 describe("loadAlbumForPage", () => {
   beforeEach(() => {
-    mockEnsureReleaseGroupCached.mockReset();
+    mockFindUnique.mockReset();
     mockEnsureAlbumVisual.mockReset();
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
@@ -61,38 +61,38 @@ describe("loadAlbumForPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("rethrows when metadata caching fails and does not cache a visual", async () => {
-    mockEnsureReleaseGroupCached.mockRejectedValue(new Error("musicbrainz down"));
+  it("returns null for an unknown id and does not cache a visual", async () => {
+    mockFindUnique.mockResolvedValue(null);
 
-    await expect(loadAlbumForPage(MBID)).rejects.toThrow("musicbrainz down");
+    await expect(loadAlbumForPage("missing")).resolves.toBeNull();
+    expect(mockFindUnique).toHaveBeenCalledWith({ where: { id: "missing" } });
     expect(mockEnsureAlbumVisual).not.toHaveBeenCalled();
   });
 
-  it("returns the metadata row when visual caching throws", async () => {
+  it("returns the stored row when visual caching throws", async () => {
     const album = metadataAlbum();
-    mockEnsureReleaseGroupCached.mockResolvedValue(album);
+    mockFindUnique.mockResolvedValue(album);
     mockEnsureAlbumVisual.mockRejectedValue(new Error("r2 down"));
 
-    const result = await loadAlbumForPage(MBID);
+    const result = await loadAlbumForPage("album_1");
 
     expect(result).toBe(album);
     expect(mockEnsureAlbumVisual).toHaveBeenCalledWith(album);
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining("Failed to cache album visual"),
-      expect.objectContaining({ mbid: MBID, albumId: "album_1" }),
+      expect.objectContaining({ albumId: "album_1" }),
     );
   });
 
-  it("returns the visual row when both writes succeed", async () => {
+  it("returns the visual row when the visual write succeeds", async () => {
     const album = metadataAlbum();
     const visual = visualAlbum();
-    mockEnsureReleaseGroupCached.mockResolvedValue(album);
+    mockFindUnique.mockResolvedValue(album);
     mockEnsureAlbumVisual.mockResolvedValue(visual);
 
-    const result = await loadAlbumForPage(MBID);
+    const result = await loadAlbumForPage("album_1");
 
     expect(result).toBe(visual);
-    expect(mockEnsureReleaseGroupCached).toHaveBeenCalledWith(MBID);
     expect(mockEnsureAlbumVisual).toHaveBeenCalledWith(album);
     expect(console.warn).not.toHaveBeenCalled();
   });

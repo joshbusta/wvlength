@@ -3,13 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { POST } from "../route";
-import { MusicBrainzError } from "@/features/musicbrainz/services/musicbrainz";
 
-const MBID = "3c38c1ce-6fe4-4b72-966c-5d8f8d90a86b";
+const ALBUM_ID = "album_1";
 
 const mockGetCurrentUser = vi.fn();
 const mockReviewCreate = vi.fn();
-const mockEnsureReleaseGroupCached = vi.fn();
+const mockAlbumFindUnique = vi.fn();
 
 vi.mock("@/features/auth/getCurrentUser", () => ({
   getCurrentUser: (...args: unknown[]) => mockGetCurrentUser(...args),
@@ -17,28 +16,27 @@ vi.mock("@/features/auth/getCurrentUser", () => ({
 
 vi.mock("@/shared/lib/db", () => ({
   prisma: {
+    album: {
+      findUnique: (...args: unknown[]) => mockAlbumFindUnique(...args),
+    },
     review: {
       create: (...args: unknown[]) => mockReviewCreate(...args),
     },
   },
 }));
 
-vi.mock("@/features/albums/services/ensureAlbumCached", () => ({
-  ensureReleaseGroupCached: (...args: unknown[]) => mockEnsureReleaseGroupCached(...args),
-}));
-
-function params(mbid: string) {
-  return { params: Promise.resolve({ mbid }) };
+function params(id: string) {
+  return { params: Promise.resolve({ id }) };
 }
 
-function post(body: unknown, mbid = MBID) {
+function post(body: unknown, id = ALBUM_ID) {
   return POST(
-    new Request(`http://localhost/api/albums/${mbid}/reviews`, {
+    new Request(`http://localhost/api/albums/${id}/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
-    params(mbid),
+    params(id),
   );
 }
 
@@ -67,15 +65,9 @@ function p2002() {
   return Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
 }
 
-describe("POST /api/albums/[mbid]/reviews", () => {
+describe("POST /api/albums/[id]/reviews", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("returns 400 for an ID that isn't an MBID", async () => {
-    const response = await post({}, "8883");
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: "Invalid album ID" });
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -91,18 +83,18 @@ describe("POST /api/albums/[mbid]/reviews", () => {
     expect(response.status).toBe(400);
     const data = await response.json();
     expect(data.error).toBe("Validation failed");
-    expect(mockEnsureReleaseGroupCached).not.toHaveBeenCalled();
+    expect(mockAlbumFindUnique).not.toHaveBeenCalled();
   });
 
   it("returns 201 for a full review on the album's row", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: "user_1" });
-    mockEnsureReleaseGroupCached.mockResolvedValueOnce({ id: "album_1", musicbrainzReleaseGroupId: MBID });
+    mockAlbumFindUnique.mockResolvedValueOnce({ id: ALBUM_ID });
     mockReviewCreate.mockResolvedValueOnce(createdReview());
 
     const response = await post({ rating: 8, body: "Solid", isFirstListen: true });
 
     expect(response.status).toBe(201);
-    expect(mockEnsureReleaseGroupCached).toHaveBeenCalledWith(MBID);
+    expect(mockAlbumFindUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: ALBUM_ID } }));
     expect(mockReviewCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: {
@@ -121,7 +113,7 @@ describe("POST /api/albums/[mbid]/reviews", () => {
 
   it("returns 201 for listen-only create (null rating and body)", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: "user_1" });
-    mockEnsureReleaseGroupCached.mockResolvedValueOnce({ id: "album_1" });
+    mockAlbumFindUnique.mockResolvedValueOnce({ id: ALBUM_ID });
     mockReviewCreate.mockResolvedValueOnce(createdReview({ rating: null, body: null }));
 
     const response = await post({ rating: null, body: null });
@@ -139,7 +131,7 @@ describe("POST /api/albums/[mbid]/reviews", () => {
 
   it("returns 409 when the user already reviewed the album", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: "user_1" });
-    mockEnsureReleaseGroupCached.mockResolvedValueOnce({ id: "album_1" });
+    mockAlbumFindUnique.mockResolvedValueOnce({ id: ALBUM_ID });
     mockReviewCreate.mockRejectedValueOnce(p2002());
 
     const response = await post({ rating: 7 });
@@ -148,17 +140,14 @@ describe("POST /api/albums/[mbid]/reviews", () => {
     await expect(response.json()).resolves.toEqual({ error: "You already reviewed this album" });
   });
 
-  it.each([
-    [404, 404, "Album not found"],
-    [503, 503, "MusicBrainz is busy"],
-  ])("maps a MusicBrainz %i to %i", async (upstream, status, message) => {
+  it("returns 404 for an album id with no row, without creating a review", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({ id: "user_1" });
-    mockEnsureReleaseGroupCached.mockRejectedValueOnce(new MusicBrainzError("x", upstream));
+    mockAlbumFindUnique.mockResolvedValueOnce(null);
 
-    const response = await post({ rating: 8 });
+    const response = await post({ rating: 8 }, "missing");
 
-    expect(response.status).toBe(status);
-    expect((await response.json()).error).toContain(message);
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toEqual({ error: "Album not found" });
     expect(mockReviewCreate).not.toHaveBeenCalled();
   });
 });
