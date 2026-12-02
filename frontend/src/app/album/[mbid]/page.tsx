@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isMbid, MusicBrainzError } from "@/features/musicbrainz/services/musicbrainz";
 import { loadAlbumForPage } from "@/features/albums/services/loadAlbumForPage";
@@ -13,6 +12,7 @@ import { albumStageFromAlbum } from "@/features/albums/services/albumStage";
 import AlbumStage from "@/features/visualizer/components/AlbumStage";
 import AlbumDetails, { type AlbumDetailsTrack } from "@/features/albums/components/AlbumDetails";
 import AlbumLayout from "@/features/albums/components/AlbumLayout";
+import { MusicBrainzBusy } from "@/features/albums/components/MusicBrainzBusy";
 
 
 type Props = {
@@ -35,14 +35,7 @@ export default async function AlbumPage({ params }: Props) {
     }
     // Only reached on a first visit (cached albums never call MusicBrainz).
     if (err instanceof MusicBrainzError && err.status === 503) {
-      return (
-        <main className="min-h-screen px-6 pt-20">
-          <p>MusicBrainz is busy right now, so this album couldn&apos;t load. Try again in a moment.</p>
-          <p className="mt-4">
-            <Link href="/search">← Back to search</Link>
-          </p>
-        </main>
-      );
+      return <MusicBrainzBusy />;
     }
     throw err;
   }

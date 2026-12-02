@@ -23,7 +23,12 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
-const fail = (status: number) => ({ ok: false, status, json: async () => ({}) });
+const fail = (status: number, headers: Record<string, string> = {}) => ({
+    ok: false,
+    status,
+    headers: new Headers(headers),
+    json: async () => ({}),
+});
 const urlOf = (call: number) => new URL(mockFetch.mock.calls[call][0] as string);
 
 // The queue remembers its last request time across tests, so each test starts
@@ -72,6 +77,46 @@ describe("musicbrainz client", () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(mockFetch).toHaveBeenCalledTimes(2);
         await both;
+    });
+
+    it("waits for Retry-After before retrying a 503", async () => {
+        mockFetch
+            .mockResolvedValueOnce(fail(503, { "Retry-After": "2", "X-RateLimit-Zone": "global" }))
+            .mockResolvedValueOnce(ok({ id: "rg-1", title: "SOS" }));
+
+        const result = getReleaseGroup("rg-1");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1999);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect((await result).title).toBe("SOS");
+    });
+
+    it("backs off 1s, 2s, 4s, 8s and gives up before passing the 20s budget", async () => {
+        mockFetch.mockResolvedValue(fail(503, { "Retry-After": "1", "X-RateLimit-Zone": "global" }));
+
+        const result = getReleaseGroup("rg-1").catch((e: unknown) => e);
+        const callsAt = async (ms: number) => {
+            await vi.advanceTimersByTimeAsync(ms);
+            return mockFetch.mock.calls.length;
+        };
+
+        expect(await callsAt(0)).toBe(1); // t=0
+        expect(await callsAt(1000)).toBe(2); // t=1s
+        expect(await callsAt(1999)).toBe(2);
+        expect(await callsAt(1)).toBe(3); // t=3s
+        expect(await callsAt(4000)).toBe(4); // t=7s
+        expect(await callsAt(8000)).toBe(5); // t=15s; a 16s wait would pass 20s
+        await vi.runAllTimersAsync();
+
+        const error = await result;
+        expect(error).toBeInstanceOf(MusicBrainzError);
+        expect((error as MusicBrainzError).status).toBe(503);
+        expect(mockFetch).toHaveBeenCalledTimes(5);
     });
 
     it("retries a 503 and then succeeds", async () => {
@@ -161,9 +206,9 @@ describe("musicbrainz client", () => {
         expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
-    it("takes the tracklist from the earliest official release", async () => {
+    it("takes the tracklist from the earliest official release, numbering by position not vinyl side", async () => {
         mockFetch.mockResolvedValueOnce(
-            ok({ media: [{ position: 1, tracks: [{ number: "1", title: "wacced out murals", length: 317_000 }] }] }),
+            ok({ media: [{ position: 1, tracks: [{ number: "A1", position: 1, title: "wacced out murals", length: 317_000 }] }] }),
         );
 
         const tracks = await settle(
@@ -187,8 +232,8 @@ describe("musicbrainz client", () => {
         mockFetch.mockResolvedValueOnce(
             ok({
                 media: [
-                    { position: 1, tracks: [{ number: "1", title: "A", length: null }] },
-                    { position: 2, tracks: [{ number: "1", title: "B", length: 1000 }] },
+                    { position: 1, tracks: [{ number: "A1", position: 1, title: "A", length: null }] },
+                    { position: 2, tracks: [{ number: "C1", position: 1, title: "B", length: 1000 }] },
                 ],
             }),
         );

@@ -4,6 +4,7 @@ import { prisma } from "@/shared/lib/db";
 import { getAlbum, SpotifyError } from "@/features/spotify/services/spotify";
 import { MusicBrainzError, resolveReleaseGroupId } from "@/features/musicbrainz/services/musicbrainz";
 import { ensureReleaseGroupCached } from "@/features/albums/services/ensureAlbumCached";
+import { MusicBrainzBusy } from "@/features/albums/components/MusicBrainzBusy";
 
 type Props = {
   params: Promise<{ spotifyId: string }>;
@@ -61,14 +62,7 @@ export default async function SpotifyAlbumRedirect({ params }: Props) {
       notFound();
     }
     if (err instanceof MusicBrainzError && err.status === 503) {
-      return (
-        <main className="min-h-screen px-6 pt-20">
-          <p>MusicBrainz is busy right now, so this album couldn&apos;t load. Try again in a moment.</p>
-          <p className="mt-4">
-            <Link href="/search">← Back to search</Link>
-          </p>
-        </main>
-      );
+      return <MusicBrainzBusy />;
     }
     throw err;
   }

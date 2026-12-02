@@ -17,10 +17,16 @@ export interface MbReleaseGroup {
     releases?: { id: string; title: string; status?: string; date?: string }[];
 }
 
-/** Release lookup with `inc=recordings`. `length` is in milliseconds. */
+/**
+ * Release lookup with `inc=recordings`. `number` is the printed label ("A1" on
+ * vinyl), `position` the 1-based order on the medium. `length` is in milliseconds.
+ */
 export interface MbRelease {
     id: string;
-    media: { position: number; tracks: { number: string; title: string; length: number | null }[] }[];
+    media: {
+        position: number;
+        tracks: { number: string; position: number; title: string; length: number | null }[];
+    }[];
 }
 
 export interface MbReleaseGroupSearchResponse {

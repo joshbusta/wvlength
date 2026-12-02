@@ -1,6 +1,6 @@
 import "server-only";
 
-import { withRetry } from "@/shared/utils/retry";
+import { logger } from "@/shared/utils/logger";
 import type {
     MbRelease,
     MbReleaseGroup,
@@ -11,6 +11,13 @@ import type {
 // MusicBrainz asks for an identifying User-Agent with a contact URL.
 const USER_AGENT = "wvlength/1.0.0 ( https://wvlength.com )";
 const MIN_INTERVAL_MS = 1000;
+// 503 retries back off 1s, 2s, 4s, 8s (never less than Retry-After) and stop
+// once the next wait would pass the budget. Overload runs of 6s+ were common
+// in testing; 20s rides out runs of about 15s.
+const RETRY_BUDGET_MS = 20_000;
+
+const log = logger.context("musicbrainz");
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class MusicBrainzError extends Error {
     constructor(
@@ -31,7 +38,7 @@ let queue: Promise<unknown> = Promise.resolve();
 function enqueue<T>(fn: () => Promise<T>): Promise<T> {
     const run = queue.then(async () => {
         const wait = lastRequestAt + MIN_INTERVAL_MS - Date.now();
-        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (wait > 0) await sleep(wait);
         lastRequestAt = Date.now();
         return fn();
     });
@@ -39,29 +46,41 @@ function enqueue<T>(fn: () => Promise<T>): Promise<T> {
     return run;
 }
 
+/** Retry-After in ms (MusicBrainz sends whole seconds), or 0 when absent. */
+function retryAfterMs(res: Response): number {
+    const seconds = Number(res.headers.get("Retry-After"));
+    return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+}
+
 async function mbGet<T>(path: string, params: Record<string, string>): Promise<T> {
     const url = new URL(`https://musicbrainz.org/ws/2/${path}`);
     url.searchParams.set("fmt", "json");
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
 
-    // Each retry goes back through the queue, so retries also respect the spacing.
-    return withRetry(
-        () =>
-            enqueue(async () => {
-                const res = await fetch(url.toString(), {
-                    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-                    cache: "no-store",
-                });
-                if (!res.ok) {
-                    throw new MusicBrainzError(`MusicBrainz API error: ${res.status}`, res.status);
-                }
-                return res.json() as Promise<T>;
+    const startedAt = Date.now();
+    for (let attempt = 1; ; attempt++) {
+        // Every attempt goes back through the queue, so retries keep the 1s spacing.
+        const res = await enqueue(() =>
+            fetch(url.toString(), {
+                headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+                cache: "no-store",
             }),
-        {
-            delayMs: 2000,
-            shouldRetry: (error) => error instanceof MusicBrainzError && error.status === 503,
-        },
-    );
+        );
+        if (res.ok) return res.json() as Promise<T>;
+
+        // 503 is MusicBrainz declining the request. X-RateLimit-Zone says why:
+        // "global" or "search" = their servers are overloaded, "per-ip" = we're
+        // over 1 req/s. Retrying before Retry-After almost always fails again.
+        const zone = res.headers.get("X-RateLimit-Zone");
+        const wait = Math.max(retryAfterMs(res), 1000 * 2 ** (attempt - 1));
+        const outOfTime = Date.now() - startedAt + wait > RETRY_BUDGET_MS;
+        if (res.status !== 503 || outOfTime) {
+            if (res.status === 503) log.warn("Giving up after 503s", { path, attempt, zone });
+            throw new MusicBrainzError(`MusicBrainz API error: ${res.status}`, res.status);
+        }
+        log.warn("503, retrying", { path, attempt, zone, waitMs: wait });
+        await sleep(wait);
+    }
 }
 
 // Compare titles across sources: ignore case, accents and punctuation
@@ -93,7 +112,8 @@ export async function getReleaseGroup(mbid: string): Promise<MbReleaseGroup> {
 
 /**
  * Tracklist of the group's earliest official release (else its first release),
- * flattened across discs. Empty when the group has no releases.
+ * flattened across discs. Positions are plain numbers ("2-3" on multi-disc),
+ * never vinyl sides like "A1". Empty when the group has no releases.
  */
 export async function getReleaseGroupTracks(
     rg: MbReleaseGroup,
@@ -109,7 +129,7 @@ export async function getReleaseGroupTracks(
     const multiDisc = data.media.length > 1;
     return data.media.flatMap((medium) =>
         medium.tracks.map((track) => ({
-            position: multiDisc ? `${medium.position}-${track.number}` : track.number,
+            position: multiDisc ? `${medium.position}-${track.position}` : String(track.position),
             title: track.title,
             durationMs: track.length,
         })),
