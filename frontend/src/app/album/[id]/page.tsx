@@ -38,7 +38,7 @@ export default async function AlbumPage({ params }: Props) {
   const myReview = user ? reviews.find((review) => review.user.id === user.id) ?? null : null;
 
   const stage = albumStageFromAlbum(album);
-  const tracks = ((album.tracks ?? []) as AlbumDetailsTrack[]).slice(0, 12);
+  const tracks = (album.tracks ?? []) as AlbumDetailsTrack[];
 
   return (
     <AlbumLayout 
