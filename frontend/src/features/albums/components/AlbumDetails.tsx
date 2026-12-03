@@ -86,12 +86,12 @@ export default function AlbumDetails({
                   {track.duration ? (
                     <span className="opacity-60"> — {track.duration}</span>
                   ) : null}
-                {children}
                 </li>
               ))}
             </ol>
           </section>
         ) : null}
+        {children}
         </section>
     )
 }
