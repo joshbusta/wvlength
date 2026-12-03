@@ -48,6 +48,10 @@ Art follows presence: 56 of the 61 present albums have art (92%). The 5 without 
 - **Japanese and Korean fuzzy search:** this can't be tested on macOS Postgres. Run it on Neon (Linux) before relying on it.
 - **MusicBrainz live API:** 14 of 39 lookups got a 503 on the first try during this run.
 
+## Discogs art is out
+
+Per Discogs' API terms, images are Restricted Data, which can't be used commercially. Discogs can't be a cover art source for this app. Without its art, index + Discogs stays at 56 / 100 with art, not the 67 measured in [DISCOGS-RESULTS.md](DISCOGS-RESULTS.md).
+
 ## What this says
 
 - MusicBrainz is strong for the US and for critic-reviewed releases:

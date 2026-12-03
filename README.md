@@ -85,7 +85,7 @@ The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts 
 - **Sign-in**: Auth.js with Google; sessions stored in Postgres via the Prisma adapter (`frontend/src/auth.ts`).
 - **Current user**: `GET` / `PATCH` [`/api/me`](docs/API.md) — username (3–20 chars, `[a-z0-9_]`, reserved names blocked) and bio.
 - **Album page**: Discogs master cached in Postgres, artwork in R2; reviews listed with optional `myReview` when signed in.
-- **Create review**: `POST /api/albums/[masterId]/reviews` — listen-only (null rating/body) or rated review; one review per user per album.
+- **Create review**: `POST /api/albums/[id]/reviews` — listen-only (null rating/body) or rated review; one review per user per album.
 - **Edit / delete**: `PATCH` / `DELETE /api/reviews/[id]` — owner only (401 / 403 / 404 as documented).
 
 Typed env access (warns if missing; never logs secret values): [`frontend/src/config/env.ts`](frontend/src/config/env.ts).

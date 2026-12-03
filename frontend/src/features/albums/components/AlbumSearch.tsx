@@ -17,7 +17,7 @@ const ROW_HEIGHT = 72;
 const SLOT_COUNT = 10;
 
 // Results open through the resolver, which maps the Spotify album to its
-// MusicBrainz release group and redirects to /album/[mbid].
+// MusicBrainz release group and redirects to /album/[id].
 const albumHref = (album: SpotifyAlbum) => `/album/spotify/${album.id}`;
 
 // Small version of the homepage logo wave (AnimatedLogo). Like the logo, the
@@ -100,6 +100,7 @@ const SearchResultRow = memo(function SearchResultRow({ album, index, color, hov
     <li onMouseEnter={() => onHover(index)} className="flex items-center gap-2">
       <Link
         href={albumHref(album)}
+        prefetch={false} // the route creates an album row on GET
         onFocus={() => onHover(index)}
         onBlur={() => onHover(null)}
         className="flex h-18 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 transition duration-200 hover:scale-[1.02] hover:bg-white/5 focus-visible:scale-[1.02] focus-visible:bg-white/5 motion-reduce:transition-none"

@@ -119,56 +119,7 @@ curl -X PATCH http://localhost:3000/api/me \
 
 ---
 
-### Album by Discogs master — `GET /api/albums/[masterId]`
-
-Loads a cached album (or fetches Discogs master + caches it), lists reviews, and includes `myReview` when the caller is signed in.
-
-**Auth**: optional (affects `myReview` only)
-
-**Path**: `masterId` — positive integer Discogs master ID
-
-**Success** (`200`):
-
-```json
-{
-  "album": {
-    "id": "clx_album",
-    "discogsMasterId": 123456,
-    "title": "Dark Side of the Moon",
-    "artist": "Pink Floyd",
-    "artworkUrl": "https://...",
-    "cachedAt": "2026-01-01T00:00:00.000Z"
-  },
-  "reviews": [
-    {
-      "id": "clx_review",
-      "rating": 9,
-      "body": "Timeless",
-      "isFirstListen": false,
-      "createdAt": "2026-01-02T00:00:00.000Z",
-      "updatedAt": "2026-01-02T00:00:00.000Z",
-      "user": {
-        "id": "clx_user",
-        "username": "josue",
-        "image": null
-      }
-    }
-  ],
-  "myReview": null
-}
-```
-
-**Errors**:
-
-| Status | Cause |
-|--------|--------|
-| `400` | Invalid master ID |
-| `404` | Album not found on Discogs |
-| `429` | Discogs rate limit |
-
----
-
-### Create review — `POST /api/albums/[masterId]/reviews`
+### Create review — `POST /api/albums/[id]/reviews`
 
 **Auth**: required  
 **Body** (JSON): all fields optional (listen-only allowed)
@@ -184,7 +135,7 @@ One review per user per album.
 **Example (listen-only)**:
 
 ```bash
-curl -X POST http://localhost:3000/api/albums/123456/reviews \
+curl -X POST http://localhost:3000/api/albums/clx_album/reviews \
   -H "Content-Type: application/json" \
   --cookie "authjs.session-token=..." \
   -d '{"rating":null,"body":null}'
@@ -196,11 +147,10 @@ curl -X POST http://localhost:3000/api/albums/123456/reviews \
 
 | Status | Cause |
 |--------|--------|
-| `400` | Invalid master ID, invalid JSON, or validation failed |
+| `400` | Invalid JSON or validation failed |
 | `401` | Not signed in |
-| `404` | Album not found on Discogs (when not cached) |
+| `404` | No album with this `Album.id` |
 | `409` | `{ "error": "You already reviewed this album" }` |
-| `429` | Discogs rate limit while caching |
 
 ---
 

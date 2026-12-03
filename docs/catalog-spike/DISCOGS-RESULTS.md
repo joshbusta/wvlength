@@ -39,9 +39,8 @@ So 7 of the 10 fills are live albums or compilations that the index excludes by 
 
 ## Terms note
 
-- Discogs' API terms say commercial use is "generally permitted", but Discogs may prohibit a use at its discretion.
-- Community sources say images are "Restricted Data", separate from the CC0 metadata. I couldn't read the official page (automated fetches are blocked), so this is unconfirmed.
-- If true, Discogs is fine for confirming an album exists but uncertain as an art source for a commercial app.
+- Discogs' metadata is CC0, so it can confirm that an album exists.
+- Its images are Restricted Data, which the API terms bar from commercial use. The art column above (67) is therefore not usable: the real figure is 56, from Cover Art Archive alone.
 
 ## What this says
 
