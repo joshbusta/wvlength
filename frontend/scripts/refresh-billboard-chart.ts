@@ -7,7 +7,7 @@
  * Reads frontend/.env.local. Requires DATABASE_URL, PARSE_API_KEY,
  * PARSE_SCRAPER_ID, and the R2_* varaibles. Does not use CRON_SECRET.
  * 
- * Writes the BillboardAlbum and may upload album art. Exit 0 means the
+ * Writes ChartEntry rows and may upload album art. Exit 0 means the
  * function returned; confirm the log line "Replaced homepage set".
  */
 import { config } from "dotenv";

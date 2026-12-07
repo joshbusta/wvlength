@@ -21,7 +21,8 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
   - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
   - `billboard.ts` - Active `ChartSource`: Billboard 200. Non-commercial use only
   - `listenBrainzChart.ts` - Standby `ChartSource`: popular recent albums on ListenBrainz
-  - `refreshBillboardChart.ts` - Replace the homepage `BillboardAlbum` set
+  - `refreshBillboardChart.ts` - Replace the active chart's `ChartEntry` rows
+  - `activeChart.ts` - Which `ChartSource` the homepage shows (Billboard)
 
 - **types.ts** - `ChartEntry` and `ChartSource`
 
@@ -36,7 +37,7 @@ are already set. Clear `dominantColor` to force re-extraction.
 
 **Homepage.** `refreshBillboardChart` runs every Wednesday (Vercel cron,
 `/api/cron/billboard`) or with `npm run chart:refresh`. It replaces the
-`BillboardAlbum` rows with the current top 10, matched to MusicBrainz. Entries with
+`ChartEntry` rows for the active source with the current top 10, matched to MusicBrainz. Entries with
 no match or cover are skipped, and fewer than 10 ready albums keeps last week's set.
 The homepage reads those rows
 joined to `Album` and sorts the stored colors. No color work runs in the browser.

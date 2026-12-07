@@ -18,15 +18,14 @@ datasource db {
 model User {
   id            String    @id @default(cuid())
   name          String?
-  email         String?    @unique
+  email         String?   @unique
   emailVerified DateTime?
   image         String?
 
-
-  username      String?   @unique
-  bio           String?   @db.Text
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  username  String?  @unique
+  bio       String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   accounts Account[]
   sessions Session[]
@@ -72,37 +71,72 @@ model VerificationToken {
 // ─── App domain ─────────────────────────────────────────────────────────────
 
 model Album {
-  id                String   @id @default(cuid())
-  discogsMasterId   Int?     @unique
-  discogsReleaseId  Int?     @unique
+  id                        String    @id @default(cuid())
+  discogsMasterId           Int?      @unique
+  discogsReleaseId          Int?      @unique
   // MusicBrainz release group: the album's identity and URL key.
-  musicbrainzReleaseGroupId String? @unique
+  musicbrainzReleaseGroupId String?   @unique
   // First Spotify edition resolved to this album; skips the barcode lookup on the next click.
-  spotifyAlbumId    String?  @unique
-  year              Int?
-  genres            String[] @default([])
-  styles            String[] @default([])
+  spotifyAlbumId            String?   @unique
+  year                      Int?
   // [{ position, title, duration }] from the first official release, stored once.
-  tracks            Json?
-  title             String
-  artist            String
-  artworkUrl        String?
-  cachedAt          DateTime @default(now())
-  dominantColor     String?
-  visualCachedAt    DateTime?
-  cachedArtworkUrl  String?
+  tracks                    Json?
+  title                     String
+  artist                    String
+  artworkUrl                String?
+  cachedAt                  DateTime  @default(now())
+  dominantColor             String?
+  visualCachedAt            DateTime?
+  cachedArtworkUrl          String?
 
-  reviews         Review[]
-  billboardAlbum  BillboardAlbum?
+  reviews      Review[]
+  chartEntries ChartEntry[]
+  genres       AlbumGenre[]
 }
 
-model BillboardAlbum {
-  id      String  @id @default(cuid())
+// One album on a homepage chart. Each source's rows are replaced together.
+// Billboard rows are for personal, non-commercial use: delete them
+// (source = billboard) before the app is commercial.
+model ChartEntry {
+  id      String        @id @default(cuid())
+  source  ChartSourceId
   name    String
   artist  String
-  albumId String @unique
+  albumId String
 
   album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@unique([source, albumId])
+}
+
+enum ChartSourceId {
+  billboard
+  listenbrainz
+}
+
+// Genres and styles, one row per name and source. MusicBrainz genres are
+// non-commercial (CC BY-NC-SA): delete source = musicbrainz before the app is
+// commercial. Discogs data dumps are CC0.
+model AlbumGenre {
+  id      String      @id @default(cuid())
+  albumId String
+  source  GenreSource
+  kind    GenreKind
+  name    String
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@unique([albumId, source, kind, name])
+}
+
+enum GenreSource {
+  discogs
+  musicbrainz
+}
+
+enum GenreKind {
+  genre
+  style
 }
 
 model Review {

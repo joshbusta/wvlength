@@ -25,7 +25,7 @@ vi.mock("@/shared/utils/logger", () => {
   const silent = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   return { logger: { context: () => silent } };
 });
-vi.mock("../billboard", () => ({ billboardChart: { fetchChart: m.fetchChart } }));
+vi.mock("../billboard", () => ({ billboardChart: { id: "billboard", fetchChart: m.fetchChart } }));
 vi.mock("@/features/musicbrainz/services/musicbrainz", () => {
   class MusicBrainzError extends Error {
     constructor(message: string, readonly status: number) {
@@ -39,7 +39,7 @@ vi.mock("../ensureAlbumVisual", () => ({ ensureAlbumVisual: m.ensureVisual }));
 vi.mock("@/shared/lib/db", () => ({
   prisma: {
     $transaction: m.transaction,
-    billboardAlbum: { deleteMany: m.deleteMany, createMany: m.createMany },
+    chartEntry: { deleteMany: m.deleteMany, createMany: m.createMany },
   },
 }));
 
@@ -69,8 +69,10 @@ describe("refreshBillboardChart", () => {
     await refreshBillboardChart();
 
     expect(m.transaction.mock.calls).toEqual([[["delete", "create"]]]);
+    // only this source's rows are replaced
+    expect(m.deleteMany).toHaveBeenCalledWith({ where: { source: "billboard" } });
     expect(insertedNames()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(m.createMany.mock.calls[0][0].data[0]).toEqual({ name: "Album 1", artist: "Artist 1", albumId: "album_1" });
+    expect(m.createMany.mock.calls[0][0].data[0]).toEqual({ source: "billboard", name: "Album 1", artist: "Artist 1", albumId: "album_1" });
     expect(m.search).toHaveBeenCalledTimes(10);
   });
 

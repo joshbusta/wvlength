@@ -3,15 +3,12 @@ import type { Album } from "@/generated/prisma/client";
 import { MusicBrainzError, searchReleaseGroup } from "@/features/musicbrainz/services/musicbrainz";
 import { prisma } from "@/shared/lib/db";
 import { logger } from "@/shared/utils/logger";
-import type { ChartEntry, ChartSource } from "../types";
-import { billboardChart } from "./billboard";
+import type { ChartEntry } from "../types";
+import { activeChart } from "./activeChart";
 import { ensureReleaseGroupCached } from "./ensureAlbumCached";
 import { ensureAlbumVisual } from "./ensureAlbumVisual";
 
 const log = logger.context("refreshBillboardChart");
-
-// Swap for `listenBrainzChart` if parse.bot breaks or the app becomes commercial.
-const chartSource: ChartSource = billboardChart;
 
 const SET_SIZE = 10;
 // Spare entries, to replace ones with no match or no cover.
@@ -53,20 +50,20 @@ async function prepareEntry(entry: ChartEntry): Promise<Album | null> {
 export async function refreshBillboardChart() {
     let chart: ChartEntry[];
     try {
-        chart = await chartSource.fetchChart(CANDIDATES);
+        chart = await activeChart.fetchChart(CANDIDATES);
     } catch (error) {
         log.error("Chart fetch failed. Keeping the current homepage set", error);
         return;
     }
 
-    const rows = new Map<string, { name: string; artist: string; albumId: string }>();
+    const rows = new Map<string, { source: typeof activeChart.id; name: string; artist: string; albumId: string }>();
     for (const entry of chart) {
         const album = await prepareEntry(entry);
         if (!album) {
             log.warn("Skipping chart album; no match or cover", { name: entry.name, artist: entry.artist });
             continue;
         }
-        rows.set(album.id, { name: entry.name, artist: entry.artist, albumId: album.id });
+        rows.set(album.id, { source: activeChart.id, name: entry.name, artist: entry.artist, albumId: album.id });
         if (rows.size === SET_SIZE) break;
     }
 
@@ -75,8 +72,8 @@ export async function refreshBillboardChart() {
         return;
     }
     await prisma.$transaction([
-        prisma.billboardAlbum.deleteMany(),
-        prisma.billboardAlbum.createMany({ data: [...rows.values()] }),
+        prisma.chartEntry.deleteMany({ where: { source: activeChart.id } }),
+        prisma.chartEntry.createMany({ data: [...rows.values()] }),
     ]);
     log.info("Replaced homepage set", { count: rows.size });
 }

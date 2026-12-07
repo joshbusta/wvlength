@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/shared/lib/db";
 import type { QueueItem } from "@/shared/lib/color/sorting";
+import { activeChart } from "./activeChart";
 
 /**
  * Color and cached artwork for the current Billboard set.
@@ -10,7 +11,8 @@ import type { QueueItem } from "@/shared/lib/color/sorting";
  * callers sort (`processColorQueue`) or shuffle as they need.
  */
 export async function loadBillboardArt(): Promise<QueueItem[]> {
-  const entries = await prisma.billboardAlbum.findMany({
+  const entries = await prisma.chartEntry.findMany({
+    where: { source: activeChart.id },
     include: { album: true },
   });
 

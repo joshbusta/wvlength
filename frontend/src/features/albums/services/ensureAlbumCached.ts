@@ -40,17 +40,22 @@ export async function ensureReleaseGroupCached(mbid: string): Promise<Album> {
     title: rg.title,
     artist: (rg["artist-credit"] ?? []).map((credit) => credit.name + (credit.joinphrase ?? "")).join(""),
     year: Number.parseInt(rg["first-release-date"]?.slice(0, 4) ?? "", 10) || null,
-    genres: [...(rg.genres ?? [])].sort((a, b) => b.count - a.count).map((genre) => genre.name),
     tracks,
     artworkUrl: coverArtUrl(rg.id),
   };
 
   // Upsert, not create: two first visits can race here; the later one is a no-op.
-  return prisma.album.upsert({
+  const album = await prisma.album.upsert({
     where: { musicbrainzReleaseGroupId: rg.id },
     create: data,
     update: {},
   });
+  // Kept out of the upsert, which stays a single atomic statement only without nested writes.
+  await prisma.albumGenre.createMany({
+    data: (rg.genres ?? []).map((genre) => ({ albumId: album.id, source: "musicbrainz" as const, kind: "genre" as const, name: genre.name })),
+    skipDuplicates: true,
+  });
+  return album;
 }
 
 export function visualFieldsForArtworkChange(previousUrl: string | null, nextUrl: string | null ): {

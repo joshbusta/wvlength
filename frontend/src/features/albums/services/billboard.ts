@@ -8,7 +8,7 @@ const TITLE_SUFFIX = / \((EP|Soundtrack)\)$/;
  * Billboard 200, through a parse.bot scraper. Personal, non-commercial use only:
  * switch to `listenBrainzChart` before the app is commercial.
  */
-export const billboardChart: ChartSource = { fetchChart };
+export const billboardChart: ChartSource = { id: "billboard", fetchChart };
 
 async function fetchChart(limit: number): Promise<ChartEntry[]> {
   const scraperId = process.env.PARSE_SCRAPER_ID;

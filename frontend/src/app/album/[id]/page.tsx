@@ -35,6 +35,8 @@ export default async function AlbumPage({ params }: Props) {
     },
   });
   const reviews: SerializedReview[] = rows.map(serializeReview);
+  const genreRows = await prisma.albumGenre.findMany({ where: { albumId: album.id }, orderBy: { name: "asc" } });
+  const namesOf = (kind: string) => [...new Set(genreRows.filter((g) => g.kind === kind).map((g) => g.name))];
   const myReview = user ? reviews.find((review) => review.user.id === user.id) ?? null : null;
 
   const stage = albumStageFromAlbum(album);
@@ -49,8 +51,8 @@ export default async function AlbumPage({ params }: Props) {
           title = {album.title}
           artist = {album.artist}
           year = {album.year}
-          genres = {album.genres}
-          styles = {album.styles}
+          genres = {namesOf("genre")}
+          styles = {namesOf("style")}
           tracks = {tracks}
       >
       <section className="mt-10">

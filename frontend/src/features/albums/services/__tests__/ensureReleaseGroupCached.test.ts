@@ -2,7 +2,7 @@
  * ensureReleaseGroupCached — MusicBrainz release group → Album row.
  *
  * Proves a stored album is returned without calling MusicBrainz, and a new
- * one is built from the group (credits, year, genres by votes, tracks,
+ * one is built from the group (credits, year, tracks,
  * Cover Art Archive URL) and upserted under the ID MusicBrainz returns.
  *
  * Out of scope: MusicBrainz HTTP (musicbrainz.test.ts) and visuals.
@@ -11,14 +11,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { findUnique, upsert, getReleaseGroup, getReleaseGroupTracks } = vi.hoisted(() => ({
+const { findUnique, upsert, createGenres, getReleaseGroup, getReleaseGroupTracks } = vi.hoisted(() => ({
   findUnique: vi.fn(),
   upsert: vi.fn(),
+  createGenres: vi.fn(),
   getReleaseGroup: vi.fn(),
   getReleaseGroupTracks: vi.fn(),
 }));
 
-vi.mock("@/shared/lib/db", () => ({ prisma: { album: { findUnique, upsert } } }));
+vi.mock("@/shared/lib/db", () => ({ prisma: { album: { findUnique, upsert }, albumGenre: { createMany: createGenres } } }));
 vi.mock("@/features/musicbrainz/services/musicbrainz", () => ({
   getReleaseGroup,
   getReleaseGroupTracks,
@@ -74,13 +75,25 @@ describe("ensureReleaseGroupCached", () => {
         title: "Finally (Remixes)",
         artist: "Swedish House Mafia & Alicia Keys",
         year: 2024,
-        genres: ["progressive house", "house"],
         tracks: [
           { position: "1", title: "Finally (Extended Mix)", duration: "4:05" },
           { position: "2", title: "Finally (Acapella)" },
         ],
         artworkUrl: `https://coverartarchive.org/release-group/${MBID}/front-500`,
       },
+    });
+  });
+
+  it("stores the group's genres as MusicBrainz genres, ignoring ones already stored", async () => {
+    findUnique.mockResolvedValueOnce(null);
+    getReleaseGroup.mockResolvedValueOnce({ id: MBID, title: "x", genres: [{ name: "house", count: 1 }] });
+    getReleaseGroupTracks.mockResolvedValueOnce([]);
+
+    await ensureReleaseGroupCached(MBID);
+
+    expect(createGenres).toHaveBeenCalledWith({
+      data: [{ albumId: "album_1", source: "musicbrainz", kind: "genre", name: "house" }],
+      skipDuplicates: true,
     });
   });
 

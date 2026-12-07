@@ -43,6 +43,7 @@ function lbGet<T>(path: string): Promise<T> {
  * top of the play count (one group and its members held the whole top 25).
  */
 export const listenBrainzChart: ChartSource = {
+  id: "listenbrainz",
   async fetchChart(limit: number): Promise<ChartEntry[]> {
     // In parallel: uncached ListenBrainz requests can take 20-40s each.
     const [fresh, ...pages] = await Promise.all([
