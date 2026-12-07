@@ -11,22 +11,24 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { findUnique, upsert, createGenres, getReleaseGroup, getReleaseGroupTracks } = vi.hoisted(() => ({
+const { findUnique, upsert, update, createGenres, getReleaseGroup, getReleaseGroupTracks } = vi.hoisted(() => ({
   findUnique: vi.fn(),
   upsert: vi.fn(),
+  update: vi.fn(),
   createGenres: vi.fn(),
   getReleaseGroup: vi.fn(),
   getReleaseGroupTracks: vi.fn(),
 }));
 
-vi.mock("@/shared/lib/db", () => ({ prisma: { album: { findUnique, upsert }, albumGenre: { createMany: createGenres } } }));
+vi.mock("@/shared/lib/db", () => ({ prisma: { album: { findUnique, upsert, update }, albumGenre: { createMany: createGenres } } }));
 vi.mock("@/features/musicbrainz/services/musicbrainz", () => ({
   getReleaseGroup,
   getReleaseGroupTracks,
   coverArtUrl: (mbid: string) => `https://coverartarchive.org/release-group/${mbid}/front-500`,
 }));
 
-import { ensureReleaseGroupCached } from "../ensureAlbumCached";
+import { attachReleaseGroup, ensureReleaseGroupCached } from "../ensureAlbumCached";
+import type { Album } from "@/generated/prisma/client";
 
 const MBID = "3c38c1ce-6fe4-4b72-966c-5d8f8d90a86b";
 
@@ -106,5 +108,44 @@ describe("ensureReleaseGroupCached", () => {
 
     expect(upsert.mock.calls[0][0].where).toEqual({ musicbrainzReleaseGroupId: "surviving-id" });
     expect(upsert.mock.calls[0][0].create.year).toBeNull();
+  });
+});
+
+describe("attachReleaseGroup", () => {
+  const discogsAlbum = { id: "album_d", discogsMasterId: 42, title: "Old Title" } as Album;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getReleaseGroup.mockResolvedValue({ id: MBID, title: "New Title", genres: [{ name: "pop", count: 2 }] });
+    getReleaseGroupTracks.mockResolvedValue([]);
+    update.mockImplementation(async ({ data }) => ({ ...discogsAlbum, ...data }));
+  });
+
+  it("links the album, clears its old cover, and keeps its Discogs ID", async () => {
+    findUnique.mockResolvedValueOnce(null);
+
+    const linked = await attachReleaseGroup(discogsAlbum, MBID);
+
+    const data = update.mock.calls[0][0].data;
+    expect(update.mock.calls[0][0].where).toEqual({ id: "album_d" });
+    expect(data).toMatchObject({
+      musicbrainzReleaseGroupId: MBID,
+      title: "New Title",
+      artworkUrl: `https://coverartarchive.org/release-group/${MBID}/front-500`,
+      dominantColor: null,
+      cachedArtworkUrl: null,
+      visualCachedAt: null,
+    });
+    expect(data).not.toHaveProperty("discogsMasterId");
+    expect(linked?.discogsMasterId).toBe(42);
+    expect(createGenres).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ albumId: "album_d", name: "pop" })] }));
+  });
+
+  it("changes nothing when another album already has the release group", async () => {
+    findUnique.mockResolvedValueOnce({ id: "album_other" });
+
+    expect(await attachReleaseGroup(discogsAlbum, MBID)).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+    expect(createGenres).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { prisma } from "@/shared/lib/db";
 import { getAlbum, SpotifyError } from "@/features/spotify/services/spotify";
 import { MusicBrainzError, resolveReleaseGroupId } from "@/features/musicbrainz/services/musicbrainz";
 import { ensureReleaseGroupCached } from "@/features/albums/services/ensureAlbumCached";
+import { tryCacheCover } from "@/features/albums/services/ensureAlbumVisual";
 import { MusicBrainzBusy } from "@/features/albums/components/MusicBrainzBusy";
 
 type Props = {
@@ -48,7 +49,7 @@ export default async function SpotifyAlbumRedirect({ params }: Props) {
     });
 
     if (mbid) {
-      const album = await ensureReleaseGroupCached(mbid);
+      const album = await tryCacheCover(await ensureReleaseGroupCached(mbid));
       albumId = album.id;
       // Only the first edition resolved is remembered, so a second edition
       // (explicit/clean) never overwrites it. It just resolves again next time.

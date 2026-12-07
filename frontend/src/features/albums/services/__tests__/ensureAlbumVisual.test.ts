@@ -32,7 +32,7 @@ vi.mock("@/shared/lib/db", () => ({
   },
 }));
 
-import { ensureAlbumVisual } from "../ensureAlbumVisual";
+import { ensureAlbumVisual, tryCacheCover } from "../ensureAlbumVisual";
 
 function freshAlbum(): Album {
   return {
@@ -68,6 +68,20 @@ describe("ensureAlbumVisual", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(mockPrepare).not.toHaveBeenCalled();
     expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("tryCacheCover", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the row unchanged when Cover Art Archive has no image yet", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
+    const album = { id: "album_2", artworkUrl: "https://coverartarchive.org/release-group/x/front-500" } as Album;
+
+    await expect(tryCacheCover(album)).resolves.toBe(album);
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 });

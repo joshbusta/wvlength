@@ -3,6 +3,9 @@ import { prisma } from "@/shared/lib/db";
 import type { Album } from "@/generated/prisma/client";
 import { prepareAlbumArt } from "./prepareAlbumArt";
 import { uploadAlbumArt } from "./artworkStorage";
+import { logger } from "@/shared/utils/logger";
+
+const log = logger.context("ensureAlbumVisual");
 
 function hasCachedVisual(album: Album) {
     return Boolean(album.dominantColor && album.cachedArtworkUrl && album.visualCachedAt);
@@ -51,4 +54,18 @@ export async function ensureAlbumVisual(album: Album): Promise<Album> {
         where: { id: album.id },
         data: { dominantColor, cachedArtworkUrl, visualCachedAt: new Date() },
     });
+}
+
+/**
+ * `ensureAlbumVisual`, but a failure (usually a 404: Cover Art Archive has no
+ * image yet) is logged and the row is returned unchanged. The album then shows
+ * the gray vinyl until the daily re-check finds a cover.
+ */
+export async function tryCacheCover(album: Album): Promise<Album> {
+    try {
+        return await ensureAlbumVisual(album);
+    } catch (error) {
+        log.warn("Cover not cached yet", { albumId: album.id, error });
+        return album;
+    }
 }

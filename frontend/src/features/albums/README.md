@@ -12,11 +12,11 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
 
 - **services/** (server-only)
   - `ensureAlbumCached.ts` - `ensureReleaseGroupCached`: create the `Album` row from a MusicBrainz release group once, never refreshed. Its Discogs master/release functions are unused and being removed
-  - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`
+  - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`. `tryCacheCover` logs a miss instead of throwing
   - `prepareAlbumArt.ts` - Decode with `sharp` and run `analyzeImageColors`
   - `thumbColor.ts` - Search-only color from a 300px Spotify cover (32x32 downscale, in-memory LRU, nothing stored)
   - `artworkStorage.ts` - R2 upload (`albums/{id}.jpg`)
-  - `loadAlbumForPage.ts` - Metadata then visual cache for the album page, by MBID
+  - `recheckCovers.ts` - Daily: retry covers for albums showing the gray vinyl, linking albums without a MusicBrainz ID first
   - `loadBillboardArt.ts` - Billboard `{ color, albumArt }` for the homepage and the search page's starting gradient
   - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
   - `billboard.ts` - Active `ChartSource`: Billboard 200. Non-commercial use only
@@ -42,9 +42,9 @@ no match or cover are skipped, and fewer than 10 ready albums keeps last week's 
 The homepage reads those rows
 joined to `Album` and sorts the stored colors. No color work runs in the browser.
 
-**Album page.** `/album/[id]` is keyed by our own `Album.id`. `loadAlbumForPage`
-reads the row (404 if missing) and caches the visual on the first view. It never
-calls MusicBrainz. Rows are created by the import routes, which then redirect to
+**Album page.** `/album/[id]` is keyed by our own `Album.id`. It reads the row
+(404 if missing) and nothing else. Rows and their first cover attempt come from
+the import routes, which then redirect to
 `/album/[id]`: `/album/mb/[mbid]` (`ensureReleaseGroupCached`, two MusicBrainz
 requests: the release group and its tracklist) and `/album/spotify/[id]`, which
 maps the Spotify album to its MBID first.

@@ -8,12 +8,39 @@ import {
   getReleaseGroup,
   getReleaseGroupTracks,
 } from "@/features/musicbrainz/services/musicbrainz";
+import type { MbReleaseGroup } from "@/features/musicbrainz/types";
 import type { AlbumDetailsTrack } from "../components/AlbumDetails";
 
 function formatDuration(ms: number | null): string | undefined {
   if (ms == null) return undefined;
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** The group's metadata, tracklist and cover URL, as stored on `Album`. Two MusicBrainz requests. */
+async function releaseGroupFields(mbid: string) {
+  const rg = await getReleaseGroup(mbid);
+  const tracks: AlbumDetailsTrack[] = (await getReleaseGroupTracks(rg)).map((track) => {
+    const duration = formatDuration(track.durationMs);
+    return { position: track.position, title: track.title, ...(duration ? { duration } : {}) };
+  });
+  const fields = {
+    // rg.id, not mbid: MusicBrainz answers a merged ID with the surviving group.
+    musicbrainzReleaseGroupId: rg.id,
+    title: rg.title,
+    artist: (rg["artist-credit"] ?? []).map((credit) => credit.name + (credit.joinphrase ?? "")).join(""),
+    year: Number.parseInt(rg["first-release-date"]?.slice(0, 4) ?? "", 10) || null,
+    tracks,
+    artworkUrl: coverArtUrl(rg.id),
+  };
+  return { rg, fields };
+}
+
+function addMusicBrainzGenres(albumId: string, rg: MbReleaseGroup) {
+  return prisma.albumGenre.createMany({
+    data: (rg.genres ?? []).map((genre) => ({ albumId, source: "musicbrainz" as const, kind: "genre" as const, name: genre.name })),
+    skipDuplicates: true,
+  });
 }
 
 /**
@@ -29,33 +56,39 @@ export async function ensureReleaseGroupCached(mbid: string): Promise<Album> {
   const existing = await prisma.album.findUnique({ where: { musicbrainzReleaseGroupId: mbid } });
   if (existing) return existing;
 
-  const rg = await getReleaseGroup(mbid);
-  const tracks: AlbumDetailsTrack[] = (await getReleaseGroupTracks(rg)).map((track) => {
-    const duration = formatDuration(track.durationMs);
-    return { position: track.position, title: track.title, ...(duration ? { duration } : {}) };
-  });
-  const data = {
-    // rg.id, not mbid: MusicBrainz answers a merged ID with the surviving group.
-    musicbrainzReleaseGroupId: rg.id,
-    title: rg.title,
-    artist: (rg["artist-credit"] ?? []).map((credit) => credit.name + (credit.joinphrase ?? "")).join(""),
-    year: Number.parseInt(rg["first-release-date"]?.slice(0, 4) ?? "", 10) || null,
-    tracks,
-    artworkUrl: coverArtUrl(rg.id),
-  };
-
+  const { rg, fields } = await releaseGroupFields(mbid);
   // Upsert, not create: two first visits can race here; the later one is a no-op.
   const album = await prisma.album.upsert({
     where: { musicbrainzReleaseGroupId: rg.id },
-    create: data,
+    create: fields,
     update: {},
   });
   // Kept out of the upsert, which stays a single atomic statement only without nested writes.
-  await prisma.albumGenre.createMany({
-    data: (rg.genres ?? []).map((genre) => ({ albumId: album.id, source: "musicbrainz" as const, kind: "genre" as const, name: genre.name })),
-    skipDuplicates: true,
-  });
+  await addMusicBrainzGenres(album.id, rg);
   return album;
+}
+
+/**
+ * Link an album that has no MusicBrainz ID (one kept from Discogs) to a release
+ * group: store the ID, the group's metadata, tracklist and genres, and its Cover
+ * Art Archive URL. Clears the cached cover so the next `ensureAlbumVisual`
+ * fetches the new one. Discogs IDs stay, for joining the Discogs data dumps.
+ *
+ * @returns The updated row, or null (nothing changed) when another album already
+ *   has this release group: a duplicate to merge by hand.
+ * @throws MusicBrainzError when the group can't be fetched
+ */
+export async function attachReleaseGroup(album: Album, mbid: string): Promise<Album | null> {
+  const { rg, fields } = await releaseGroupFields(mbid);
+  const taken = await prisma.album.findUnique({ where: { musicbrainzReleaseGroupId: rg.id }, select: { id: true } });
+  if (taken && taken.id !== album.id) return null;
+
+  const updated = await prisma.album.update({
+    where: { id: album.id },
+    data: { ...fields, dominantColor: null, cachedArtworkUrl: null, visualCachedAt: null },
+  });
+  await addMusicBrainzGenres(album.id, rg);
+  return updated;
 }
 
 export function visualFieldsForArtworkChange(previousUrl: string | null, nextUrl: string | null ): {

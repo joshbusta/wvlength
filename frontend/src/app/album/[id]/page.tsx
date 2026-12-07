@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { loadAlbumForPage } from "@/features/albums/services/loadAlbumForPage";
 import { prisma } from "@/shared/lib/db";
 import { getCurrentUser } from "@/features/auth/getCurrentUser";
 import { serializeReview, SerializedReview } from "@/features/reviews/serialize";
@@ -21,7 +20,8 @@ type Props = {
 export default async function AlbumPage({ params }: Props) {
   const { id } = await params;
 
-  const album = await loadAlbumForPage(id);
+  // Read-only: the import routes and the daily re-check cache covers, not page views.
+  const album = await prisma.album.findUnique({ where: { id } });
   if (!album) {
     notFound();
   }
