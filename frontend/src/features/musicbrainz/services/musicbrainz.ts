@@ -84,11 +84,11 @@ async function mbGet<T>(path: string, params: Record<string, string>): Promise<T
 }
 
 // Compare titles across sources: ignore case, accents and punctuation
-// ("Short n' Sweet" vs "Short N’ Sweet").
+// ("Short n' Sweet" vs "Short N’ Sweet"). Letters of any script count. Titles
+// that are only symbols ("÷") have none left, so those must match exactly.
 function sameTitle(a: string, b: string): boolean {
-    const norm = (s: string) =>
-        s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    return norm(a) === norm(b);
+    const norm = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    return norm(a) ? norm(a) === norm(b) : a === b;
 }
 
 // Lucene-escape for fielded queries. `$` isn't a Lucene operator, but unescaped
@@ -136,13 +136,19 @@ export async function getReleaseGroupTracks(
     );
 }
 
-/** Release-group ID whose title matches exactly (normalized), or null. */
+/**
+ * Album or EP whose title matches exactly (normalized), or null. Singles are
+ * excluded because a title track's single often outranks its album. Among equal
+ * titles, the one with the fewest secondary types (Live, Compilation…) wins.
+ */
 export async function searchReleaseGroup(title: string, artist: string): Promise<string | null> {
     const data = await mbGet<MbReleaseGroupSearchResponse>("release-group", {
-        query: `releasegroup:"${escapeLucene(title)}" AND artist:"${escapeLucene(artist)}"`,
+        query: `releasegroup:"${escapeLucene(title)}" AND artist:"${escapeLucene(artist)}" AND primarytype:(album OR ep)`,
         limit: "10",
     });
-    return data["release-groups"].find((rg) => sameTitle(rg.title, title))?.id ?? null;
+    const extraTypes = (rg: MbReleaseGroup) => rg["secondary-types"]?.length ?? 0;
+    const matches = data["release-groups"].filter((rg) => sameTitle(rg.title, title));
+    return matches.sort((a, b) => extraTypes(a) - extraTypes(b))[0]?.id ?? null;
 }
 
 /**

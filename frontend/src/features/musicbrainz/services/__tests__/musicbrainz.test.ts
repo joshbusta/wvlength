@@ -152,7 +152,7 @@ describe("musicbrainz client", () => {
 
         expect(id).toBe("album");
         expect(urlOf(0).searchParams.get("query")).toBe(
-            'releasegroup:"WOR\\$T GIRL IN AMERICA" AND artist:"Slayyyter"',
+            'releasegroup:"WOR\\$T GIRL IN AMERICA" AND artist:"Slayyyter" AND primarytype:(album OR ep)',
         );
     });
 
@@ -160,6 +160,38 @@ describe("musicbrainz client", () => {
         mockFetch.mockResolvedValueOnce(ok({ "release-groups": [{ id: "x", title: "Something Else" }] }));
 
         expect(await settle(searchReleaseGroup("Satellites", "Frost Children"))).toBeNull();
+    });
+
+    it("searches albums and EPs only, so a title track's single is never picked", async () => {
+        mockFetch.mockResolvedValueOnce(ok({ "release-groups": [] }));
+
+        await settle(searchReleaseGroup("Thriller", "Michael Jackson"));
+
+        expect(urlOf(0).searchParams.get("query")).toContain("AND primarytype:(album OR ep)");
+    });
+
+    it("prefers the studio album over a live album or compilation with the same title", async () => {
+        mockFetch.mockResolvedValueOnce(
+            ok({
+                "release-groups": [
+                    { id: "rg-live", title: "Thriller", "primary-type": "Album", "secondary-types": ["Live"] },
+                    { id: "rg-studio", title: "Thriller", "primary-type": "Album" },
+                ],
+            }),
+        );
+
+        expect(await settle(searchReleaseGroup("Thriller", "Michael Jackson"))).toBe("rg-studio");
+    });
+
+    it.each([
+        ["화양연화", "쩔어"],
+        ["÷", "×"],
+    ])("doesn't treat %s and %s as the same title", async (wanted, other) => {
+        mockFetch.mockResolvedValueOnce(
+            ok({ "release-groups": [{ id: "other", title: other }, { id: "wanted", title: wanted }] }),
+        );
+
+        expect(await settle(searchReleaseGroup(wanted, "x"))).toBe("wanted");
     });
 
     it("resolves by barcode when the release group title matches, ignoring case and punctuation", async () => {
