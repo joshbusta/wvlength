@@ -2,7 +2,7 @@
 
 ## Overview
 
-The wvlength API proxies Discogs metadata and exposes authenticated profile and review endpoints. App code lives under `frontend/`; the base URL below assumes the Next.js dev server.
+The wvlength API exposes authenticated profile and review endpoints, album search, and cron jobs. App code lives under `frontend/`; the base URL below assumes the Next.js dev server.
 
 ## Base URL
 
@@ -29,13 +29,14 @@ API endpoints may be rate-limited to prevent abuse:
   "message": "Too many requests. Please try again later.",
   "retryAfter": "2025-11-17T12:34:56.789Z"
 }
-```
+```markdown
+### GET /api/cron/billboard
+Replaces the homepage Billboard set. Scheduled Wednesdays at 13:00 UTC.
+
+Requires `Authorization: Bearer <CRON_SECRET>`.
+Missing or wrong credentials return `401`. A completed run retruns `{"ok": true}` even when the set was left unchanged; check the server logs for `Replaced homepage set`.
 
 ## Authentication
-
-### Discogs proxy
-
-No client-side Discogs credentials are required. The `/api/discogs` proxy uses server-side `DISCOGS_CONSUMER_KEY` / `DISCOGS_CONSUMER_SECRET` when configured.
 
 ### Session auth (profiles & reviews)
 
@@ -114,56 +115,7 @@ curl -X PATCH http://localhost:3000/api/me \
 
 ---
 
-### Album by Discogs master — `GET /api/albums/[masterId]`
-
-Loads a cached album (or fetches Discogs master + caches it), lists reviews, and includes `myReview` when the caller is signed in.
-
-**Auth**: optional (affects `myReview` only)
-
-**Path**: `masterId` — positive integer Discogs master ID
-
-**Success** (`200`):
-
-```json
-{
-  "album": {
-    "id": "clx_album",
-    "discogsMasterId": 123456,
-    "title": "Dark Side of the Moon",
-    "artist": "Pink Floyd",
-    "artworkUrl": "https://...",
-    "cachedAt": "2026-01-01T00:00:00.000Z"
-  },
-  "reviews": [
-    {
-      "id": "clx_review",
-      "rating": 9,
-      "body": "Timeless",
-      "isFirstListen": false,
-      "createdAt": "2026-01-02T00:00:00.000Z",
-      "updatedAt": "2026-01-02T00:00:00.000Z",
-      "user": {
-        "id": "clx_user",
-        "username": "josue",
-        "image": null
-      }
-    }
-  ],
-  "myReview": null
-}
-```
-
-**Errors**:
-
-| Status | Cause |
-|--------|--------|
-| `400` | Invalid master ID |
-| `404` | Album not found on Discogs |
-| `429` | Discogs rate limit |
-
----
-
-### Create review — `POST /api/albums/[masterId]/reviews`
+### Create review — `POST /api/albums/[id]/reviews`
 
 **Auth**: required  
 **Body** (JSON): all fields optional (listen-only allowed)
@@ -179,7 +131,7 @@ One review per user per album.
 **Example (listen-only)**:
 
 ```bash
-curl -X POST http://localhost:3000/api/albums/123456/reviews \
+curl -X POST http://localhost:3000/api/albums/clx_album/reviews \
   -H "Content-Type: application/json" \
   --cookie "authjs.session-token=..." \
   -d '{"rating":null,"body":null}'
@@ -191,11 +143,10 @@ curl -X POST http://localhost:3000/api/albums/123456/reviews \
 
 | Status | Cause |
 |--------|--------|
-| `400` | Invalid master ID, invalid JSON, or validation failed |
+| `400` | Invalid JSON or validation failed |
 | `401` | Not signed in |
-| `404` | Album not found on Discogs (when not cached) |
+| `404` | No album with this `Album.id` |
 | `409` | `{ "error": "You already reviewed this album" }` |
-| `429` | Discogs rate limit while caching |
 
 ---
 
@@ -224,231 +175,6 @@ curl -X POST http://localhost:3000/api/albums/123456/reviews \
 **Success** (`204` No Content) — empty body
 
 **Errors**: `401`, `403`, `404` (same ownership rules as PATCH)
-
----
-
-### Search Albums
-
-Search for albums on Discogs.
-
-**Endpoint**: `GET /api/discogs`
-
-**Parameters**:
-- `type` (required): Must be `"search"`
-- `q` (required): Search query string (minimum 1 character)
-
-**Example Request**:
-```bash
-curl "http://localhost:3000/api/discogs?type=search&q=Pink+Floyd"
-```
-
-**Success Response** (200 OK):
-```json
-{
-  "pagination": {
-    "page": 1,
-    "pages": 100,
-    "per_page": 5,
-    "items": 500
-  },
-  "results": [
-    {
-      "id": 123456,
-      "type": "master",
-      "title": "Dark Side of the Moon",
-      "artist": "Pink Floyd",
-      "year": "1973",
-      "thumb": "https://example.com/thumb.jpg",
-      "cover_image": "https://example.com/cover.jpg"
-    }
-  ]
-}
-```
-
-**Error Responses**:
-
-*Missing Query Parameter* (400 Bad Request):
-```json
-{
-  "error": "Validation failed",
-  "details": [
-    {
-      "field": "q",
-      "message": "Query parameter is required and must not be empty"
-    }
-  ]
-}
-```
-
----
-
-### Get Master Release
-
-Retrieve detailed information about a master release.
-
-**Endpoint**: `GET /api/discogs`
-
-**Parameters**:
-- `type` (required): Must be `"master"`
-- `id` (required): Master release ID (numeric string)
-
-**Example Request**:
-```bash
-curl "http://localhost:3000/api/discogs?type=master&id=123456"
-```
-
-**Success Response** (200 OK):
-```json
-{
-  "id": 123456,
-  "title": "Dark Side of the Moon",
-  "year": 1973,
-  "artists": [
-    {
-      "id": 45,
-      "name": "Pink Floyd"
-    }
-  ],
-  "genres": ["Rock", "Progressive Rock"],
-  "styles": ["Psychedelic Rock", "Art Rock"],
-  "images": [
-    {
-      "type": "primary",
-      "uri": "https://example.com/image.jpg",
-      "width": 600,
-      "height": 600
-    }
-  ],
-  "tracklist": [
-    {
-      "position": "A1",
-      "title": "Speak to Me",
-      "duration": "1:30"
-    }
-  ]
-}
-```
-
-**Error Responses**:
-
-*Missing ID* (400 Bad Request):
-```json
-{
-  "error": "Validation failed",
-  "details": [
-    {
-      "field": "id",
-      "message": "Master ID must be a valid number"
-    }
-  ]
-}
-```
-
-*Not Found* (404 Not Found):
-```json
-{
-  "error": "Discogs API error: 404"
-}
-```
-
----
-
-### Get Release
-
-Retrieve detailed information about a specific release.
-
-**Endpoint**: `GET /api/discogs`
-
-**Parameters**:
-- `type` (required): Must be `"release"`
-- `id` (required): Release ID (numeric string)
-
-**Example Request**:
-```bash
-curl "http://localhost:3000/api/discogs?type=release&id=789012"
-```
-
-**Success Response** (200 OK):
-```json
-{
-  "id": 789012,
-  "title": "Dark Side of the Moon",
-  "year": 1973,
-  "artists": [
-    {
-      "id": 45,
-      "name": "Pink Floyd"
-    }
-  ],
-  "labels": [
-    {
-      "name": "Harvest",
-      "catno": "SHVL 804"
-    }
-  ],
-  "formats": [
-    {
-      "name": "Vinyl",
-      "qty": "1",
-      "descriptions": ["LP", "Album"]
-    }
-  ],
-  "images": [
-    {
-      "type": "primary",
-      "uri": "https://example.com/image.jpg",
-      "width": 600,
-      "height": 600
-    }
-  ]
-}
-```
-
-**Error Responses**:
-
-*Invalid ID Format* (400 Bad Request):
-```json
-{
-  "error": "Validation failed",
-  "details": [
-    {
-      "field": "id",
-      "message": "Release ID must be a valid number"
-    }
-  ]
-}
-```
-
----
-
-### Get Cached Image List
-
-Retrieve list of locally cached album images.
-
-**Endpoint**: `GET /api/discogs/image/list`
-
-**Parameters**: None
-
-**Example Request**:
-```bash
-curl "http://localhost:3000/api/discogs/image/list"
-```
-
-**Success Response** (200 OK):
-```json
-{
-  "images": [
-    {
-      "id": "123456",
-      "path": "/discogs/123456.jpg"
-    },
-    {
-      "id": "789012",
-      "path": "/discogs/789012.jpg"
-    }
-  ]
-}
-```
 
 ---
 
@@ -495,31 +221,12 @@ Validation failures from profile/review routes typically use:
 
 ---
 
-## Caching
-
-Discogs proxy responses are cached to reduce load on the upstream API.
-
-### Cache Headers
-
-Successful Discogs proxy responses include:
-
-```
-Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400
-```
-
-- **s-maxage**: fresh for 1 hour
-- **stale-while-revalidate**: stale cache may be served for 24 hours while revalidating
-
-Album rows are also upserted into Postgres when masters are fetched for album/review flows.
-
----
-
 ## Best Practices
 
 1. Prefer the session cookie for authenticated routes; do not put secrets in client code.
 2. Handle `401` by prompting sign-in; handle `409` for duplicate reviews / taken usernames.
 3. Validate IDs and ratings client-side before calling the API (Zod schemas live under `features/*/schemas.ts`).
-4. Respect Discogs and app rate limits; back off on `429`.
+4. Respect the app's rate limits; back off on `429`.
 
 ---
 

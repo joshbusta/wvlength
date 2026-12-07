@@ -1,5 +1,6 @@
 // Re-export all public APIs from the color modules
 export type { Oklch, ColorVariants } from './types';
+export type { VariantOptions } from './oklch';
 
 // Hex utilities
 export { 
@@ -19,11 +20,7 @@ export {
 // Gradient builders
 export {
   buildOklchGradient,
-  buildOklchHorizontalSpan,
-  buildLinearFromColors,
-  buildOklchRadialGradient,
   buildOklchGrooveGradient,
-  buildOklchCompositeLook,
   generateSmoothGradientStops,
   buildScrollableGradient
 } from './gradients';
@@ -36,5 +33,4 @@ export {
   analyzeImageColors
 } from './analysis';
 
-// Image color extraction
-export { extractDominantColorFromImage } from './extraction';
+export type { PixelBuffer } from './analysis';

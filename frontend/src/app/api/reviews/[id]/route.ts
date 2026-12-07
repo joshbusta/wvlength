@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     const owned = await getOwnedReview(id)
 
-    if ('error' in owned) return owned.error;
+    if (owned.error) return owned.error;
 
     let json: unknown;
 
@@ -77,7 +77,7 @@ export async function DELETE(_req: Request, { params }: Params) {
     const { id  } = await params;
 
     const result = await getOwnedReview(id);
-    if ("error" in result) return result.error;
+    if (result.error) return result.error;
 
     await prisma.review.delete({ where: { id } });
 

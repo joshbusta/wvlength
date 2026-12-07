@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "chart:refresh": "NODE_ENV=development node --conditions=react-server --import tsx scripts/refresh-billboard-chart.ts",
+    "cleanup:discogs": "NODE_ENV=development node --conditions=react-server --import tsx scripts/cleanup-discogs-art.ts",
+    "import:discogs-genres": "NODE_ENV=development node --conditions=react-server --import tsx scripts/import-discogs-genres.ts",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
@@ -20,6 +23,7 @@
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
+    "@aws-sdk/client-s3": "^3.1146.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "axios": "^1.11.0",
@@ -31,6 +35,7 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.5",
     "zod": "^3.22.4"
   },
   "devDependencies": {

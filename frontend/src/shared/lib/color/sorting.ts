@@ -125,20 +125,3 @@ export function processColorQueue(queue: QueueItem[]): QueueItem[] {
 	return sortColorsInGradientOrder(normalizedQueue);
 }
 
-// Function to get the display bars for the color queue
-export function getDisplayBars(items: QueueItem[]): QueueItem[] {
-	// If there are no items, return an empty array
-	if (items.length === 0) return [];
-	const out: QueueItem[] = [];
-
-	// Get items 1-10 from the queue for sunset reflection effect
-	// Skip the first item (index 0) as it is the active color sent to Vinyl.tsx
-	// Items 1-10 are displayed as horizontal bars in the sunset reflection
-	for (let i = 1; i < Math.min(11, items.length); i++) {
-		if (items[i]) { // Ensure the item exists before adding it
-			out.push(items[i]);
-		}
-	}
-	return out;
-}
-

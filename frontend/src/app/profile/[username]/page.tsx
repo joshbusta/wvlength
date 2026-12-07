@@ -36,7 +36,7 @@ export default async function PublicProfilePage({ params }: Props) {
         include: {
             album: {
                 select: {
-                    discogsMasterId: true,
+                    id: true,
                     title: true,
                     artist: true,
                     artworkUrl: true,
@@ -56,7 +56,7 @@ export default async function PublicProfilePage({ params }: Props) {
                     {profileUser.username.slice(0, 1)}
                 </div>
                 <div className="min-w-0">
-                    <h1 className="text-3xl font-arlon font-extrabold">
+                    <h1 className="text-3xl font-arlon font-thin">
                         @{profileUser.username}
                     </h1>
                     {profileUser.name ? (

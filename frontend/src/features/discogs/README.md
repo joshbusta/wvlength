@@ -1,51 +1,18 @@
 # Discogs Feature
 
-This feature handles Discogs API integration, image caching, and album enrichment.
+Reads the Discogs monthly data dumps (CC0) for genres and styles. The app makes
+no Discogs API calls and shows no Discogs images.
 
 ## Structure
 
-- **components/** - React components
-  - `DiscogsCacheProvider.tsx` - Context provider for cached Discogs images
+- **services/**
+  - `mastersDump.ts` - Stream the masters dump and parse each master's genres and styles
 
-- **hooks/** - React hooks
-  - `useDiscogsSearch.ts` - Search and cache Discogs album data
+## Data flow
 
-- **services/** - Business logic and API clients
-  - `discogsApi.ts` - Discogs API client
-  - `discogsEnrichment.ts` - Album enrichment with Discogs data
-  - `imageCache.ts` - Image caching utilities
-  - `discogsCache/` - Cache management utilities
-
-- **types.ts** - TypeScript type definitions for Discogs API
-
-## Usage
-
-### Using the Cache Provider
-
-```typescript
-import { useDiscogsCache } from '@/features/discogs/components/DiscogsCacheProvider';
-
-function MyComponent() {
-  const { cachedImages, existsMaster } = useDiscogsCache();
-  
-  if (existsMaster(123456)) {
-    return <img src={cachedImages['master_123456']} />;
-  }
-}
-```
-
-### Enriching Albums
-
-```typescript
-import { enrichAlbumsWithDiscogs } from '@/features/discogs/services/discogsEnrichment';
-
-const enrichedAlbums = await enrichAlbumsWithDiscogs(albums);
-```
-
-## Caching Strategy
-
-1. Images are downloaded and cached locally in `/public/discogs/`
-2. Cache is loaded on app initialization
-3. New images are cached as they are discovered
-4. Cache is persisted across sessions
-
+`npm run import:discogs-genres` (in `frontend/`) streams the latest
+`discogs_YYYYMMDD_masters.xml.gz` (about 600 MB) without saving it, keeps the
+masters our albums link to (`Album.discogsMasterId`), and replaces their
+`AlbumGenre` rows with source `discogs`. Discogs publishes a new dump each
+month; run it after the 1st. Album IDs come from the Discogs albums we kept and
+from MusicBrainz's Discogs link, stored when an album is created.

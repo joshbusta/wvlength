@@ -1,0 +1,4 @@
+# These routes create an album row on GET, then redirect to /album/[id].
+User-agent: *
+Disallow: /album/mb/
+Disallow: /album/spotify/

@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Sarina } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
-import { DiscogsCacheProvider } from "@/features/discogs/components/DiscogsCacheProvider";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { SiteHeader } from "@/shared/components/SiteHeader";
 
@@ -27,9 +26,16 @@ const arlon = localFont({
   src: [
     {
       path: "../fonts/Arlon_Thin.ttf",
-      weight: "600",
-      style: "bold",
-    }
+      weight: "100",
+      style: "normal",
+    },
+    {
+      // Used by the search input (font-extralight). Text that doesn't set a
+      // weight would fall back to this face, so Arlon text sets one explicitly.
+      path: "../fonts/Arlon-UltraLight.ttf",
+      weight: "200",
+      style: "normal",
+    },
   ],
   variable: "--font-arlon",
 });
@@ -50,10 +56,8 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${sarina.variable} ${arlon.variable} antialiased`}
       >
         <ErrorBoundary>
-          <DiscogsCacheProvider>
             <SiteHeader />
             {children}
-          </DiscogsCacheProvider>
         </ErrorBoundary>
       </body>
     </html>

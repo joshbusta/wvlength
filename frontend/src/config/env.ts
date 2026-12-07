@@ -6,9 +6,9 @@ const log = logger.context('env');
  * Application environment configuration
  */
 interface EnvConfig {
-  discogs: {
-    consumerKey?: string;
-    consumerSecret?: string;
+  spotify: {
+    clientId?: string;
+    clientSecret?: string;
     hasCredentials: boolean;
   };
   auth: {
@@ -19,6 +19,14 @@ interface EnvConfig {
   };
   database: {
     urlConfigured: boolean;
+  };
+  r2: {
+    accountId?: string;
+    accessKeyId?: string;
+    secretAccessKey?: string;
+    bucket?: string;
+    publicBaseUrl?: string;
+    hasCredentials: boolean;
   };
   nodeEnv: 'development' | 'production' | 'test';
   isDevelopment: boolean;
@@ -37,14 +45,19 @@ function validateEnv(): EnvConfig {
   const googleId = process.env.AUTH_GOOGLE_ID;
   const googleSecret = process.env.AUTH_GOOGLE_SECRET;
   const databaseUrl = process.env.DATABASE_URL;
+  const r2AccountId = process.env.R2_ACCOUNT_ID;
+  const r2AccessKeyId = process.env.R2_ACCESS_KEY_ID;
+  const r2SecretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+  const r2Bucket = process.env.R2_BUCKET;
+  const r2PublicBaseUrl = process.env.R2_PUBLIC_BASE_URL;
 
   const config: EnvConfig = {
-    discogs: {
-      consumerKey: process.env.DISCOGS_CONSUMER_KEY,
-      consumerSecret: process.env.DISCOGS_CONSUMER_SECRET,
+    spotify: {
+      clientId: process.env.SPOTIFY_CLIENT_ID,
+      clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
       hasCredentials: !!(
-        process.env.DISCOGS_CONSUMER_KEY &&
-        process.env.DISCOGS_CONSUMER_SECRET
+        process.env.SPOTIFY_CLIENT_ID &&
+        process.env.SPOTIFY_CLIENT_SECRET
       ),
     },
     auth: {
@@ -55,6 +68,20 @@ function validateEnv(): EnvConfig {
     },
     database: {
       urlConfigured: !!databaseUrl,
+    },
+    r2: {
+      accountId: r2AccountId,
+      accessKeyId: r2AccessKeyId,
+      secretAccessKey: r2SecretAccessKey,
+      bucket: r2Bucket,
+      publicBaseUrl: r2PublicBaseUrl?.replace(/\/$/, ""),
+      hasCredentials: !!(
+        r2AccountId &&
+        r2AccessKeyId &&
+        r2SecretAccessKey &&
+        r2Bucket &&
+        r2PublicBaseUrl
+      ),
     },
     nodeEnv,
     isDevelopment: nodeEnv === 'development',
@@ -92,15 +119,25 @@ function validateEnv(): EnvConfig {
     log.info('Google OAuth credentials configured');
   }
 
-  // Warn if Discogs credentials are missing (non-critical)
-  if (!config.discogs.hasCredentials) {
+  if (!config.spotify.hasCredentials) {
     log.warn(
-      'Discogs API credentials not configured. ' +
-        'The app will work with reduced rate limits. ' +
-        'Set DISCOGS_CONSUMER_KEY and DISCOGS_CONSUMER_SECRET in .env to enable full API access.'
+      'Spotify credentials not configured. ' +
+        'Album search will not work until SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are set. ' +
+        'See frontend/.env.example.'
     );
   } else {
-    log.info('Discogs API credentials configured');
+    log.info('Spotify credentials configured');
+  }
+
+  if (!config.r2.hasCredentials) {
+    log.warn(
+      'R2 credentials not fully configured. ' +
+        'Album artwork caching requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, ' +
+        'R2_SECRET_ACCESS_KEY, R2_BUCKET, and R2_PUBLIC_BASE_URL. ' +
+        'Set them in frontend/.env.local — see frontend/.env.example.'
+    );
+  } else {
+    log.info('R2 credentials configured');
   }
 
   return config;
@@ -113,10 +150,6 @@ function validateEnv(): EnvConfig {
  * @example
  * ```typescript
  * import { env } from '@/config/env';
- *
- * if (env.discogs.hasCredentials) {
- *   // Use authenticated API calls
- * }
  *
  * if (env.auth.hasGoogleCredentials && env.database.urlConfigured) {
  *   // Auth + DB ready
