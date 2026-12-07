@@ -6,11 +6,6 @@ const log = logger.context('env');
  * Application environment configuration
  */
 interface EnvConfig {
-  discogs: {
-    consumerKey?: string;
-    consumerSecret?: string;
-    hasCredentials: boolean;
-  };
   spotify: {
     clientId?: string;
     clientSecret?: string;
@@ -57,14 +52,6 @@ function validateEnv(): EnvConfig {
   const r2PublicBaseUrl = process.env.R2_PUBLIC_BASE_URL;
 
   const config: EnvConfig = {
-    discogs: {
-      consumerKey: process.env.DISCOGS_CONSUMER_KEY,
-      consumerSecret: process.env.DISCOGS_CONSUMER_SECRET,
-      hasCredentials: !!(
-        process.env.DISCOGS_CONSUMER_KEY &&
-        process.env.DISCOGS_CONSUMER_SECRET
-      ),
-    },
     spotify: {
       clientId: process.env.SPOTIFY_CLIENT_ID,
       clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
@@ -132,17 +119,6 @@ function validateEnv(): EnvConfig {
     log.info('Google OAuth credentials configured');
   }
 
-  // Warn if Discogs credentials are missing (non-critical)
-  if (!config.discogs.hasCredentials) {
-    log.warn(
-      'Discogs API credentials not configured. ' +
-        'The app will work with reduced rate limits. ' +
-        'Set DISCOGS_CONSUMER_KEY and DISCOGS_CONSUMER_SECRET in .env to enable full API access.'
-    );
-  } else {
-    log.info('Discogs API credentials configured');
-  }
-  
   if (!config.spotify.hasCredentials) {
     log.warn(
       'Spotify credentials not configured. ' +
@@ -174,10 +150,6 @@ function validateEnv(): EnvConfig {
  * @example
  * ```typescript
  * import { env } from '@/config/env';
- *
- * if (env.discogs.hasCredentials) {
- *   // Use authenticated API calls
- * }
  *
  * if (env.auth.hasGoogleCredentials && env.database.urlConfigured) {
  *   // Auth + DB ready

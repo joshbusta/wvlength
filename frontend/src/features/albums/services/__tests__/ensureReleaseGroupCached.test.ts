@@ -82,8 +82,24 @@ describe("ensureReleaseGroupCached", () => {
           { position: "2", title: "Finally (Acapella)" },
         ],
         artworkUrl: `https://coverartarchive.org/release-group/${MBID}/front-500`,
+        discogsMasterId: null,
       },
     });
+  });
+
+  it("stores the Discogs master MusicBrainz links, unless another album has it", async () => {
+    const discogs = { relations: [{ type: "discogs", url: { resource: "https://www.discogs.com/master/3728448" } }] };
+    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    getReleaseGroup.mockResolvedValueOnce({ id: MBID, title: "x", ...discogs });
+    getReleaseGroupTracks.mockResolvedValueOnce([]);
+    await ensureReleaseGroupCached(MBID);
+    expect(upsert.mock.calls[0][0].create.discogsMasterId).toBe(3728448);
+
+    findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "album_other" });
+    getReleaseGroup.mockResolvedValueOnce({ id: MBID, title: "x", ...discogs });
+    getReleaseGroupTracks.mockResolvedValueOnce([]);
+    await ensureReleaseGroupCached(MBID);
+    expect(upsert.mock.calls[1][0].create.discogsMasterId).toBeNull();
   });
 
   it("stores the group's genres as MusicBrainz genres, ignoring ones already stored", async () => {
@@ -136,7 +152,8 @@ describe("attachReleaseGroup", () => {
       cachedArtworkUrl: null,
       visualCachedAt: null,
     });
-    expect(data).not.toHaveProperty("discogsMasterId");
+    // its own Discogs ID stays, even though MusicBrainz links none here
+    expect(data.discogsMasterId).toBe(42);
     expect(linked?.discogsMasterId).toBe(42);
     expect(createGenres).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ albumId: "album_d", name: "pop" })] }));
   });

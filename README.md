@@ -1,14 +1,14 @@
 # wvlength
 
-An immersive music visualization app that turns album artwork into dynamic color experiences — plus Google sign-in, profiles, and album reviews backed by Postgres (Neon) and Discogs metadata.
+An immersive music visualization app that turns album artwork into dynamic color experiences — plus Google sign-in, profiles, and album reviews backed by Postgres (Neon) and MusicBrainz metadata.
 
 ## Features
 
 - **Dynamic color extraction** from album artwork with scroll-synced gradients and vinyl animation
-- **Discogs integration** for search and master/release metadata (proxy + optional consumer keys)
+- **MusicBrainz** album metadata and Cover Art Archive covers; genres and styles from the Discogs data dumps (CC0)
 - **Auth.js (NextAuth v5)** Google OAuth with database sessions (Prisma adapter)
 - **Profiles** with usernames and bios (`/profile/[username]`, `/api/me`)
-- **Reviews** — listen logs and optional 1–10 ratings on Discogs masters
+- **Reviews** — listen logs and optional 1–10 ratings per album
 - **Prisma + Neon** for users, sessions, albums cache, and reviews
 - **Type-safe** TypeScript + Zod validation; **Vitest** unit tests
 
@@ -18,7 +18,6 @@ An immersive music visualization app that turns album artwork into dynamic color
 - npm (or yarn / pnpm / bun)
 - A [Neon](https://neon.tech) (or other Postgres) database
 - Google OAuth credentials ([Google Cloud Console](https://console.cloud.google.com/))
-- Discogs API credentials (optional; improves rate limits)
 
 ## Getting started
 
@@ -55,9 +54,9 @@ The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts 
    | `AUTH_SECRET` | Auth.js secret (`openssl rand -base64 32`) |
    | `AUTH_GOOGLE_ID` | Google OAuth client ID |
    | `AUTH_GOOGLE_SECRET` | Google OAuth client secret |
-   | `DISCOGS_CONSUMER_KEY` | Optional Discogs key |
-   | `DISCOGS_CONSUMER_SECRET` | Optional Discogs secret |
-   | `CRON_SECRET` | Bearer token for `/api/cron/billboard` |
+   | `CRON_SECRET` | Bearer token for the cron routes (`/api/cron/billboard`, `/api/cron/covers`) |
+   | `PARSE_API_KEY`, `PARSE_SCRAPER_ID` | Billboard 200 chart (parse.bot), for the homepage |
+   | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Album search (until the catalog index replaces it) |
    | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | Cloudflare R2 bucket for cached album art |
 
    After migrating (step 4), run `npm run chart:refresh` once to fill the homepage.
@@ -84,7 +83,7 @@ The Next.js app lives in **`frontend/`**. Run all install, env, DB, and scripts 
 
 - **Sign-in**: Auth.js with Google; sessions stored in Postgres via the Prisma adapter (`frontend/src/auth.ts`).
 - **Current user**: `GET` / `PATCH` [`/api/me`](docs/API.md) — username (3–20 chars, `[a-z0-9_]`, reserved names blocked) and bio.
-- **Album page**: Discogs master cached in Postgres, artwork in R2; reviews listed with optional `myReview` when signed in.
+- **Album page**: MusicBrainz release group stored in Postgres, cover in R2; reviews listed with optional `myReview` when signed in.
 - **Create review**: `POST /api/albums/[id]/reviews` — listen-only (null rating/body) or rated review; one review per user per album.
 - **Edit / delete**: `PATCH` / `DELETE /api/reviews/[id]` — owner only (401 / 403 / 404 as documented).
 
@@ -107,7 +106,6 @@ wvlength/
 │       │   │   ├── me/        # Current user profile
 │       │   │   ├── albums/    # Album + create review
 │       │   │   ├── reviews/   # PATCH/DELETE review
-│       │   │   └── discogs/   # Discogs proxy
 │       │   ├── album/         # Album detail + reviews UI
 │       │   ├── profile/       # Public profiles
 │       │   └── search/
@@ -188,7 +186,7 @@ The Next.js app is deployed from the **`frontend`** directory.
 
 5. **Album art (Cloudflare R2)**
 
-   Album artwork is stored in a public-read R2 bucket. The server downloads each Discogs image once, uploads it to `albums/{albumId}.jpg`, and saves the public URL and extracted vinyl color on the `Album` row. Before the first deploy:
+   Album artwork is stored in a public-read R2 bucket. The server downloads each Cover Art Archive image once, uploads it to `albums/{albumId}.jpg`, and saves the public URL and extracted vinyl color on the `Album` row. Before the first deploy:
 
    - Create the bucket and enable public access (r2.dev subdomain or a custom domain).
    - Create an R2 API token with object read/write on that bucket.
@@ -196,7 +194,7 @@ The Next.js app is deployed from the **`frontend`** directory.
 
 6. **Weekly chart refresh**
 
-   `vercel.json` schedules `GET /api/cron/billboard` for Wednesdays at 13:00 UTC. Vercel sends `Authorization: Bearer $CRON_SECRET`. After the first deploy, run `npm run chart:refresh` against production (or trigger the cron from the Vercel dashboard) so the homepage is not empty until the next Wednesday.
+   `vercel.json` schedules `GET /api/cron/billboard` for Wednesdays at 13:00 UTC and `GET /api/cron/covers` (retry missing covers) daily at 14:00 UTC. Vercel sends `Authorization: Bearer $CRON_SECRET`. After the first deploy, run `npm run chart:refresh` against production (or trigger the cron from the Vercel dashboard) so the homepage is not empty until the next Wednesday.
 
 ## Testing
 
@@ -208,7 +206,7 @@ cd frontend && npm test
 
 ## API documentation
 
-See [docs/API.md](docs/API.md) for Discogs proxy endpoints plus `/api/me`, albums, and reviews (session auth).
+See [docs/API.md](docs/API.md) for `/api/me`, albums, and reviews (session auth).
 
 ## Security notes
 

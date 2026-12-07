@@ -11,7 +11,7 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
   - `SearchGradient.tsx` - Color blobs behind the search rows
 
 - **services/** (server-only)
-  - `ensureAlbumCached.ts` - `ensureReleaseGroupCached`: create the `Album` row from a MusicBrainz release group once, never refreshed. Its Discogs master/release functions are unused and being removed
+  - `ensureAlbumCached.ts` - `ensureReleaseGroupCached`: create the `Album` row from a MusicBrainz release group once, never refreshed, storing MusicBrainz's Discogs master link. `attachReleaseGroup` links an existing album (kept from Discogs) to a release group
   - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`. `tryCacheCover` logs a miss instead of throwing
   - `prepareAlbumArt.ts` - Decode with `sharp` and run `analyzeImageColors`
   - `thumbColor.ts` - Search-only color from a 300px Spotify cover (32x32 downscale, in-memory LRU, nothing stored)
@@ -29,8 +29,7 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
 ## Data flow
 
 **Artwork and color.** `ensureAlbumVisual` runs on the server. It downloads the
-album's `artworkUrl` (Cover Art Archive for MusicBrainz albums, Discogs for
-older rows), uploads it to R2, and extracts `dominantColor` with
+album's `artworkUrl` (Cover Art Archive; never Discogs), uploads it to R2, and extracts `dominantColor` with
 `analyzeImageColors` on the decoded pixels. Both are stored on the `Album` row.
 It does nothing when `dominantColor`, `cachedArtworkUrl`, and `visualCachedAt`
 are already set. Clear `dominantColor` to force re-extraction.

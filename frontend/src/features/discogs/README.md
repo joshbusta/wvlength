@@ -1,20 +1,18 @@
 # Discogs Feature
 
-Discogs API access: master and release lookups, and field helpers. Album search
-moved to `features/spotify`.
-This feature does not store images. Album art is cached in Cloudflare R2 by
-the albums feature (see `features/albums/README.md`).
+Reads the Discogs monthly data dumps (CC0) for genres and styles. The app makes
+no Discogs API calls and shows no Discogs images.
 
 ## Structure
 
 - **services/**
-  - `discogsApi.ts` - Client for the `/api/discogs` proxy route
-  - `getDiscogsMaster.ts` - Server-side master/release fetch and search (`getDiscogsMaster`, `getDiscogsRelease`, `searchDiscogsId`)
-  - `masterFields.ts` - `primaryArtist` and `primaryArtwork` from a master or release
+  - `mastersDump.ts` - Stream the masters dump and parse each master's genres and styles
 
-- **types.ts** - TypeScript types for Discogs API responses
+## Data flow
 
-## Images
-
-- Profile review lists still show the raw Discogs image (`i.discogs.com`) through `next/image`. The host is allowed in `next.config.ts`.
-- Album pages and the homepage use the R2 copy in `Album.cachedArtworkUrl`. They do not load Discogs images directly.
+`npm run import:discogs-genres` (in `frontend/`) streams the latest
+`discogs_YYYYMMDD_masters.xml.gz` (about 600 MB) without saving it, keeps the
+masters our albums link to (`Album.discogsMasterId`), and replaces their
+`AlbumGenre` rows with source `discogs`. Discogs publishes a new dump each
+month; run it after the 1st. Album IDs come from the Discogs albums we kept and
+from MusicBrainz's Discogs link, stored when an album is created.

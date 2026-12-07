@@ -22,12 +22,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'i.discogs.com',
-        port: "",
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
         hostname: 'i.scdn.co',
         port: "",
         pathname: '/image/**',

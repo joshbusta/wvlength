@@ -4,6 +4,7 @@
  * Usage (cwd must be frontend/)
  *   npm run cleanup:discogs                          # dry run: prints the plan, changes nothing
  *   npm run cleanup:discogs -- --apply --backup DIR  # backs up to DIR, then makes the changes
+ *   npm run cleanup:discogs -- --verify              # only the final checks (re-run after deploying)
  *
  * For each album whose cover came from Discogs:
  *   - single (confirmed on Discogs, no reviews) → delete the album
@@ -11,7 +12,11 @@
  *   - MusicBrainz match                          → link it and fetch its Cover Art Archive cover
  *   - no match yet                               → gray vinyl; the daily re-check links it later
  * Every Discogs cover in R2 is deleted, and no artworkUrl points at Discogs afterwards.
- * Discogs IDs and text stay on every kept album (for joining the Discogs data dumps).
+ *
+ * Discogs IDs stay on every kept album (for joining the Discogs data dumps). Where
+ * MusicBrainz links the release group to a different Discogs master with more
+ * tracks (ours was the single), the linked one replaces it. Albums with no
+ * Discogs master get the one MusicBrainz links to.
  */
 import { config } from "dotenv";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -38,18 +43,21 @@ type Plan =
     | { kind: "link"; mbid: string }
     | { kind: "placeholder" };
 
+type IdChange = { albumId: string; title: string; from: number | null; to: number; note: string };
+
 async function main() {
     const apply = process.argv.includes("--apply");
+    const verifyOnly = process.argv.includes("--verify");
     const backupArg = process.argv[process.argv.indexOf("--backup") + 1];
     if (apply && (!process.argv.includes("--backup") || !backupArg)) {
         throw new Error("--apply needs --backup DIR");
     }
 
     const { prisma } = await import("../src/shared/lib/db");
-    const { searchReleaseGroup, coverArtUrl } = await import("../src/features/musicbrainz/services/musicbrainz");
-    const { attachReleaseGroup } = await import("../src/features/albums/services/ensureAlbumCached");
+    const { searchReleaseGroup, coverArtUrl, getReleaseGroup } = await import("../src/features/musicbrainz/services/musicbrainz");
+    const { attachReleaseGroup, discogsMasterLink } = await import("../src/features/albums/services/ensureAlbumCached");
     const { tryCacheCover } = await import("../src/features/albums/services/ensureAlbumVisual");
-    const { S3Client, DeleteObjectCommand, GetObjectCommand } = await import("@aws-sdk/client-s3");
+    const { S3Client, DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command } = await import("@aws-sdk/client-s3");
 
     const e = process.env;
     const r2 = new S3Client({
@@ -59,7 +67,44 @@ async function main() {
     });
     const coverKey = (albumId: string) => `albums/${albumId}.jpg`;
 
+    /** Discogs master track count. Used only to confirm an ID swap: the CC0 tracklist, read once. */
+    const discogsTracks = async (master: number) => {
+        await new Promise((r) => setTimeout(r, 1100));
+        const res = await fetch(`https://api.discogs.com/masters/${master}`, {
+            headers: { "User-Agent": "wvlength-cleanup/1.0", Authorization: `Discogs key=${e.DISCOGS_CONSUMER_KEY}, secret=${e.DISCOGS_CONSUMER_SECRET}` },
+        });
+        return res.ok ? ((await res.json()) as { tracklist: unknown[] }).tracklist.length : 0;
+    };
+
+    async function verify(keptWithoutMb: Set<string>) {
+        const discogsUrls = await prisma.album.findMany({ where: { artworkUrl: { contains: "discogs.com" } }, select: { title: true } });
+        const keys: string[] = [];
+        let token: string | undefined;
+        do {
+            const page = await r2.send(new ListObjectsV2Command({ Bucket: e.R2_BUCKET, Prefix: "albums/", ContinuationToken: token }));
+            keys.push(...(page.Contents ?? []).map((o) => o.Key!));
+            token = page.NextContinuationToken;
+        } while (token);
+        const covers = new Map((await prisma.album.findMany({ select: { id: true, cachedArtworkUrl: true } })).map((a) => [a.id, a.cachedArtworkUrl]));
+        const orphans = keys.filter((key) => !covers.get(key.slice("albums/".length, -".jpg".length))?.includes(key));
+        const noMb = await prisma.album.findMany({ where: { musicbrainzReleaseGroupId: null }, select: { title: true } });
+        const recreated = noMb.filter((a) => !keptWithoutMb.has(a.title));
+        console.log("\nVERIFY");
+        console.log(`  albums with a Discogs artworkUrl: ${discogsUrls.length}${discogsUrls.length ? ` (${discogsUrls.map((a) => a.title).join(", ")})` : ""}`);
+        console.log(`  R2 covers without a matching album cover: ${orphans.length}${orphans.length ? ` (${orphans.join(", ")})` : ""} of ${keys.length} objects`);
+        console.log(`  albums without a MusicBrainz ID: ${noMb.length} (expected: ${[...keptWithoutMb].join(", ")})`);
+        console.log(`  recreated by the old site since the cleanup: ${recreated.length}${recreated.length ? ` (${recreated.map((a) => a.title).join(", ")})` : ""}`);
+    }
+
+    // Kept on purpose without a MusicBrainz match; the daily re-check links them later.
+    const KEPT_WITHOUT_MB = new Set(["Bass Persuades", "USB001"]);
+
     try {
+        if (verifyOnly) {
+            await verify(KEPT_WITHOUT_MB);
+            return;
+        }
+
         const albums = await prisma.album.findMany({
             where: { artworkUrl: { contains: "discogs.com" } },
             include: { reviews: true, chartEntries: true },
@@ -91,14 +136,42 @@ async function main() {
                 plans.set(album.id, { kind: "link", mbid });
             }
         }
+        const byKind = (kind: Plan["kind"]) => albums.filter((a) => plans.get(a.id)!.kind === kind);
+
+        // Discogs master each kept album ends up with, against the one MusicBrainz links.
+        const finalMaster = new Map<string, { title: string; mbid: string; master: number | null }>();
+        for (const a of byKind("link")) finalMaster.set(a.id, { title: a.title, mbid: (plans.get(a.id) as { mbid: string }).mbid, master: a.discogsMasterId });
+        for (const a of byKind("merge")) {
+            const { into, mbid } = plans.get(a.id) as Extract<Plan, { kind: "merge" }>;
+            const keeper = finalMaster.get(into) ?? (await prisma.album.findUniqueOrThrow({ where: { id: into } }));
+            const current = "mbid" in keeper ? keeper.master : keeper.discogsMasterId;
+            finalMaster.set(into, { title: keeper.title, mbid, master: current ?? a.discogsMasterId });
+        }
+        const mbOnly = await prisma.album.findMany({
+            where: { musicbrainzReleaseGroupId: { not: null }, discogsMasterId: null, id: { notIn: [...finalMaster.keys()] } },
+        });
+        for (const a of mbOnly) finalMaster.set(a.id, { title: a.title, mbid: a.musicbrainzReleaseGroupId!, master: null });
+
+        const idChanges: IdChange[] = [];
+        const idKept: string[] = [];
+        for (const [albumId, { title, mbid, master }] of finalMaster) {
+            const linked = discogsMasterLink(await getReleaseGroup(mbid));
+            if (!linked || linked === master) continue;
+            if (master === null) {
+                idChanges.push({ albumId, title, from: null, to: linked, note: "added from MusicBrainz's link" });
+                continue;
+            }
+            const [ours, theirs] = [await discogsTracks(master), await discogsTracks(linked)];
+            if (theirs > ours) idChanges.push({ albumId, title, from: master, to: linked, note: `${ours} → ${theirs} tracks` });
+            else idKept.push(`${title}: kept ${master} (${ours} tracks); MusicBrainz links ${linked} (${theirs} tracks)`);
+        }
 
         // ── Report ────────────────────────────────────────────────────────
-        const byKind = (kind: Plan["kind"]) => albums.filter((a) => plans.get(a.id)!.kind === kind);
         const titleOf = async (id: string) => (await prisma.album.findUnique({ where: { id } }))?.title ?? id;
         console.log(`\n${albums.length} albums with a Discogs cover; ${albums.filter((a) => a.cachedArtworkUrl).length} of their covers are in R2\n`);
 
         console.log(`DELETE (${byKind("delete").length} singles)`);
-        for (const a of byKind("delete")) console.log(`  ${a.title} | ${a.artist}`);
+        for (const a of byKind("delete")) console.log(`  ${a.title} | ${a.artist} | Discogs master ${a.discogsMasterId}`);
 
         console.log(`\nMERGE (${byKind("merge").length})`);
         for (const a of byKind("merge")) {
@@ -109,8 +182,7 @@ async function main() {
                 if (!other) return "1 review moves";
                 return `same user reviewed both: keeps the ${r.updatedAt > other.updatedAt ? "Discogs copy's" : "kept album's"} newer review`;
             });
-            const ids = [a.discogsMasterId && `master ${a.discogsMasterId}`, a.discogsReleaseId && `release ${a.discogsReleaseId}`].filter(Boolean).join(", ");
-            console.log(`  ${a.title} → ${await titleOf(plan.into)} (${plan.into}) | reviews: ${notes.join("; ") || "none"} | chart: ${a.chartEntries.length} | Discogs ${ids}`);
+            console.log(`  ${a.title} → ${await titleOf(plan.into)} (${plan.into}) | reviews: ${notes.join("; ") || "none"} | chart: ${a.chartEntries.length} | Discogs master ${a.discogsMasterId}`);
         }
 
         console.log(`\nLINK (${byKind("link").length})`);
@@ -125,6 +197,12 @@ async function main() {
 
         console.log(`\nGRAY VINYL, no MusicBrainz match yet (${byKind("placeholder").length})`);
         for (const a of byKind("placeholder")) console.log(`  ${a.title} | ${a.artist} | Discogs master ${a.discogsMasterId}`);
+
+        console.log(`\nDISCOGS ID CHANGES (${idChanges.length})`);
+        for (const c of idChanges) console.log(`  ${c.title}: ${c.from ?? "none"} → ${c.to} (${c.note})`);
+        if (idKept.length) console.log(`  not changed:\n    ${idKept.join("\n    ")}`);
+        const dropped = [...byKind("delete"), ...byKind("merge")].map((a) => a.discogsMasterId);
+        console.log(`  dropped with deleted or merged albums (unless carried to the kept album): ${dropped.join(", ")}`);
 
         if (!apply) {
             console.log("\nDry run: nothing changed.");
@@ -145,7 +223,7 @@ async function main() {
             const object = await r2.send(new GetObjectCommand({ Bucket: e.R2_BUCKET, Key: coverKey(a.id) }));
             await writeFile(resolve(dir, "covers", `${a.id}.jpg`), await object.Body!.transformToByteArray());
         }
-        console.log(`\nBacked up ${Object.values(tables).flat().length} rows and the covers to ${dir}`);
+        console.log(`\nBacked up ${Object.values(tables).flat().length} rows and ${albums.filter((a) => a.cachedArtworkUrl).length} covers to ${dir}`);
 
         // ── Apply ─────────────────────────────────────────────────────────
         // 1. No Discogs image anywhere: delete every R2 cover, clear every Discogs URL.
@@ -196,19 +274,19 @@ async function main() {
             else console.warn(`Not linked, release group taken: ${a.title}`);
         }
 
-        // ── Verify ────────────────────────────────────────────────────────
-        const discogsUrls = await prisma.album.count({ where: { artworkUrl: { contains: "discogs.com" } } });
-        let coversLeft = 0;
-        for (const a of albums) {
-            try {
-                await r2.send(new GetObjectCommand({ Bucket: e.R2_BUCKET, Key: coverKey(a.id) }));
-                if (!(await prisma.album.findUnique({ where: { id: a.id } }))?.cachedArtworkUrl?.includes(coverKey(a.id))) coversLeft++;
-            } catch {
-                // gone, as intended
+        // 5. Discogs ID changes, now that merged albums no longer hold their IDs.
+        for (const c of idChanges) {
+            const holder = await prisma.album.findUnique({ where: { discogsMasterId: c.to }, select: { id: true, title: true } });
+            if (holder && holder.id !== c.albumId) {
+                console.warn(`Discogs ID not changed for ${c.title}: ${c.to} belongs to ${holder.title}`);
+                continue;
             }
+            await prisma.album.update({ where: { id: c.albumId }, data: { discogsMasterId: c.to } });
         }
+
         const linkedNow = await prisma.album.count({ where: { id: { in: byKind("link").map((a) => a.id) }, cachedArtworkUrl: { not: null } } });
-        console.log(`\nDone. Discogs artworkUrl left: ${discogsUrls}. Discogs covers left in R2: ${coversLeft}. Linked albums with a new cover: ${linkedNow}.`);
+        console.log(`\nApplied. Linked albums with a new cover: ${linkedNow} of ${byKind("link").length}.`);
+        await verify(KEPT_WITHOUT_MB);
     } finally {
         await prisma.$disconnect();
     }

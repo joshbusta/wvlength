@@ -1,8 +1,6 @@
 import "server-only";
 import { prisma } from "@/shared/lib/db";
 import type { Album } from "@/generated/prisma/client";
-import type { DiscogsMaster, DiscogsRelease } from "@/features/discogs/types";
-import { primaryArtist, primaryArtwork } from "@/features/discogs/services/masterFields";
 import {
   coverArtUrl,
   getReleaseGroup,
@@ -33,7 +31,26 @@ async function releaseGroupFields(mbid: string) {
     tracks,
     artworkUrl: coverArtUrl(rg.id),
   };
-  return { rg, fields };
+  return { rg, fields, discogsMasterId: discogsMasterLink(rg) };
+}
+
+/**
+ * The Discogs master MusicBrainz links to this release group (CC0 core data), or
+ * null. Stored as `Album.discogsMasterId` to join the Discogs data dumps.
+ */
+export function discogsMasterLink(rg: MbReleaseGroup): number | null {
+  for (const relation of rg.relations ?? []) {
+    const id = relation.type === "discogs" && relation.url?.resource.match(/discogs\.com\/master\/(\d+)/)?.[1];
+    if (id) return Number(id);
+  }
+  return null;
+}
+
+/** The link, unless another album already has that Discogs master (a duplicate to merge by hand). */
+async function freeDiscogsMaster(id: number | null, albumId?: string): Promise<number | null> {
+  if (id === null) return null;
+  const holder = await prisma.album.findUnique({ where: { discogsMasterId: id }, select: { id: true } });
+  return !holder || holder.id === albumId ? id : null;
 }
 
 function addMusicBrainzGenres(albumId: string, rg: MbReleaseGroup) {
@@ -56,11 +73,11 @@ export async function ensureReleaseGroupCached(mbid: string): Promise<Album> {
   const existing = await prisma.album.findUnique({ where: { musicbrainzReleaseGroupId: mbid } });
   if (existing) return existing;
 
-  const { rg, fields } = await releaseGroupFields(mbid);
+  const { rg, fields, discogsMasterId } = await releaseGroupFields(mbid);
   // Upsert, not create: two first visits can race here; the later one is a no-op.
   const album = await prisma.album.upsert({
     where: { musicbrainzReleaseGroupId: rg.id },
-    create: fields,
+    create: { ...fields, discogsMasterId: await freeDiscogsMaster(discogsMasterId) },
     update: {},
   });
   // Kept out of the upsert, which stays a single atomic statement only without nested writes.
@@ -72,131 +89,28 @@ export async function ensureReleaseGroupCached(mbid: string): Promise<Album> {
  * Link an album that has no MusicBrainz ID (one kept from Discogs) to a release
  * group: store the ID, the group's metadata, tracklist and genres, and its Cover
  * Art Archive URL. Clears the cached cover so the next `ensureAlbumVisual`
- * fetches the new one. Discogs IDs stay, for joining the Discogs data dumps.
+ * fetches the new one. Discogs IDs stay, for joining the Discogs data dumps; an
+ * album without a master gets the one MusicBrainz links to.
  *
  * @returns The updated row, or null (nothing changed) when another album already
  *   has this release group: a duplicate to merge by hand.
  * @throws MusicBrainzError when the group can't be fetched
  */
 export async function attachReleaseGroup(album: Album, mbid: string): Promise<Album | null> {
-  const { rg, fields } = await releaseGroupFields(mbid);
+  const { rg, fields, discogsMasterId } = await releaseGroupFields(mbid);
   const taken = await prisma.album.findUnique({ where: { musicbrainzReleaseGroupId: rg.id }, select: { id: true } });
   if (taken && taken.id !== album.id) return null;
 
   const updated = await prisma.album.update({
     where: { id: album.id },
-    data: { ...fields, dominantColor: null, cachedArtworkUrl: null, visualCachedAt: null },
+    data: {
+      ...fields,
+      discogsMasterId: album.discogsMasterId ?? (await freeDiscogsMaster(discogsMasterId, album.id)),
+      dominantColor: null,
+      cachedArtworkUrl: null,
+      visualCachedAt: null,
+    },
   });
   await addMusicBrainzGenres(album.id, rg);
   return updated;
-}
-
-export function visualFieldsForArtworkChange(previousUrl: string | null, nextUrl: string | null ): {
-  dominantColor: null;
-  cachedArtworkUrl: null;
-  visualCachedAt: null;
-} | Record<string, never> {
-  if (previousUrl === nextUrl) return {};
-  return {
-    dominantColor: null, cachedArtworkUrl: null, visualCachedAt: null
-  };
-}
-export async function ensureAlbumCached(master: DiscogsMaster) {
-  const artworkUrl = primaryArtwork(master);
-  const artist = primaryArtist(master);
-
-  const existing = await prisma.album.findUnique({ where: { discogsMasterId: master.id }});
-
-  if (!existing) {
-    return prisma.album.create({
-      data: {
-        discogsMasterId: master.id,
-        title: master.title,
-        artist,
-        artworkUrl
-      },
-    });
-  }
-
-  return prisma.album.upsert({
-    where: { discogsMasterId: master.id },
-    create: {
-      discogsMasterId: master.id,
-      title: master.title,
-      artist,
-      artworkUrl,
-      cachedAt: new Date(),
-      ...visualFieldsForArtworkChange(existing.artworkUrl, artworkUrl),
-    },
-    update: {
-      title: master.title,
-      artist,
-      artworkUrl,
-      cachedAt: new Date(),
-      ...visualFieldsForArtworkChange(existing.artworkUrl, artworkUrl),
-    },
-  });
-}
-
-export async function ensureReleaseCached(release: DiscogsRelease) {
-  const artworkUrl = primaryArtwork(release);
-  const artist = primaryArtist(release);
-
-  const existing = await prisma.album.findUnique({
-    where: { discogsReleaseId: release.id },
-  });
-
-  if (existing) {
-    return prisma.album.update({
-      where: { id: existing.id },
-      data: {
-        title: release.title,
-        artist,
-        artworkUrl,
-        cachedAt: new Date(),
-        ...visualFieldsForArtworkChange(existing.artworkUrl, artworkUrl),
-      },
-    });
-  }
-
-  return prisma.album.create({
-    data: {
-      discogsReleaseId: release.id,
-      title: release.title,
-      artist,
-      artworkUrl,
-    },
-  });
-}
-
-export async function attachMaster(albumId: string, master: DiscogsMaster) {
-  const existing = await prisma.album.findUnique({ where: { id: albumId } });
-  if (!existing || existing.discogsMasterId != null) {
-    return existing;
-  }
-
-  return prisma.album.update({
-    where: { id: albumId },
-    data: {
-      discogsMasterId: master.id,
-      title: master.title,
-      artist: primaryArtist(master),
-      artworkUrl: primaryArtwork(master),
-      cachedAt: new Date(),
-      ...visualFieldsForArtworkChange(existing.artworkUrl, primaryArtwork(master)),
-    },
-  });
-}
-
-export async function resolveCachedAlbum(master: DiscogsMaster) {
-  const existing = await prisma.album.findUnique({
-    where: { discogsReleaseId: master.main_release },
-  });
-
-  if (existing && existing.discogsMasterId == null) {
-    const attached = await attachMaster(existing.id, master);
-    if (attached) return attached;
-  }
-
-  return ensureAlbumCached(master);
 }
