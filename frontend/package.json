@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "chart:refresh": "NODE_ENV=development node --conditions=react-server --import tsx scripts/refresh-billboard-chart.ts",
+    "cleanup:discogs": "NODE_ENV=development node --conditions=react-server --import tsx scripts/cleanup-discogs-art.ts",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
