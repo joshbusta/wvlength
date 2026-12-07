@@ -11,7 +11,7 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
   - `SearchGradient.tsx` - Color blobs behind the search rows
 
 - **services/** (server-only)
-  - `ensureAlbumCached.ts` - `ensureReleaseGroupCached`: create the `Album` row from a MusicBrainz release group once, never refreshed. Its Discogs master/release functions remain only for Billboard until it moves to MusicBrainz
+  - `ensureAlbumCached.ts` - `ensureReleaseGroupCached`: create the `Album` row from a MusicBrainz release group once, never refreshed. Its Discogs master/release functions are unused and being removed
   - `ensureAlbumVisual.ts` - Download artwork, upload it to R2, store `dominantColor`
   - `prepareAlbumArt.ts` - Decode with `sharp` and run `analyzeImageColors`
   - `thumbColor.ts` - Search-only color from a 300px Spotify cover (32x32 downscale, in-memory LRU, nothing stored)
@@ -19,10 +19,11 @@ Album records, cached artwork and vinyl color, the weekly Billboard set, and alb
   - `loadAlbumForPage.ts` - Metadata then visual cache for the album page, by MBID
   - `loadBillboardArt.ts` - Billboard `{ color, albumArt }` for the homepage and the search page's starting gradient
   - `albumStage.ts` - Stage view-model: vinyl color, art URL, capped gradient
-  - `billboard.ts` - Billboard 200 fetch
+  - `billboard.ts` - Active `ChartSource`: Billboard 200. Non-commercial use only
+  - `listenBrainzChart.ts` - Standby `ChartSource`: popular recent albums on ListenBrainz
   - `refreshBillboardChart.ts` - Replace the homepage `BillboardAlbum` set
 
-- **types.ts** - Billboard album type (`name`, `artist`)
+- **types.ts** - `ChartEntry` and `ChartSource`
 
 ## Data flow
 
@@ -35,7 +36,9 @@ are already set. Clear `dominantColor` to force re-extraction.
 
 **Homepage.** `refreshBillboardChart` runs every Wednesday (Vercel cron,
 `/api/cron/billboard`) or with `npm run chart:refresh`. It replaces the
-`BillboardAlbum` rows with the current top 10. The homepage reads those rows
+`BillboardAlbum` rows with the current top 10, matched to MusicBrainz. Entries with
+no match or cover are skipped, and fewer than 10 ready albums keeps last week's set.
+The homepage reads those rows
 joined to `Album` and sorts the stored colors. No color work runs in the browser.
 
 **Album page.** `/album/[id]` is keyed by our own `Album.id`. `loadAlbumForPage`

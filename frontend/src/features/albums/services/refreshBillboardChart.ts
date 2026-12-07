@@ -1,182 +1,82 @@
 import "server-only";
-import { fetchBillboard200 } from "./billboard";
-import { logger } from "@/shared/utils/logger";
-import { getDiscogsMaster, getDiscogsRelease, DiscogsMasterError, searchDiscogsId } from "@/features/discogs/services/getDiscogsMaster";
-import { ensureReleaseCached, resolveCachedAlbum } from "./ensureAlbumCached";
-import { ensureAlbumVisual } from "./ensureAlbumVisual";
 import type { Album } from "@/generated/prisma/client";
+import { MusicBrainzError, searchReleaseGroup } from "@/features/musicbrainz/services/musicbrainz";
 import { prisma } from "@/shared/lib/db";
+import { logger } from "@/shared/utils/logger";
+import type { ChartEntry, ChartSource } from "../types";
+import { billboardChart } from "./billboard";
+import { ensureReleaseGroupCached } from "./ensureAlbumCached";
+import { ensureAlbumVisual } from "./ensureAlbumVisual";
 
-/**
- * Replace the homepage Billboard set with the current top 10.
- * 
- * Resolves each chart row to a Discogs master or release, 
- * then caches artwork and the vinyl hex through `ensureAlbumVisual`. 
- * An album is inserted only when that call returns `dominantColor`
- * and `cachedArtworkUrl`.
- * A later run reuses those fields when the Discogs artwork URL is unchanged.
- * 
- * The `BillboardAlbum` table is replaced in one transaction after at least one album is ready.
- * A failed Billboard fetch, an empty chart, a Discogs 429, or zero ready albums returns without
- * changing the table.
- * One album that cannot be resolved or cached is skipped.
- * 
- * @returns Nothing. The homepage reads `BillboardAlbum` on the next request.
- * @throws When a Discogs or database error is not a per-album miss or a 429.
- * Visual failures are logged and skipped. 
- */
 const log = logger.context("refreshBillboardChart");
 
-export async function refreshBillboardChart() {
-    let chart;
+// Swap for `listenBrainzChart` if parse.bot breaks or the app becomes commercial.
+const chartSource: ChartSource = billboardChart;
+
+const SET_SIZE = 10;
+// Spare entries, to replace ones with no match or no cover.
+const CANDIDATES = 30;
+
+/** Album row with its cover and vinyl color cached, or null when the entry has no match or cover. */
+async function prepareEntry(entry: ChartEntry): Promise<Album | null> {
+    let album: Album;
     try {
-        chart = await fetchBillboard200(10);
+        const mbid = entry.mbid ?? (await searchReleaseGroup(entry.name, entry.artist));
+        if (!mbid) return null;
+        album = await ensureReleaseGroupCached(mbid);
     } catch (error) {
-        log.error("Billboard fetch failed. Keeping the current homepage set", error);
-        return;
+        if (!(error instanceof MusicBrainzError)) throw error;
+        log.warn("MusicBrainz lookup failed", { name: entry.name, status: error.status });
+        return null;
     }
-
-    if (chart.length === 0) {
-        log.warn("Billboard returned no albums. Keeping the current homepage set");
-        return;
-    }
-
-    log.info("Fetched Billboard names", { count: chart.length});
-    const rows: {name: string, artist: string, albumId: string }[] = [];
-    const seenAlbumIds = new Set<string>();
-
-    function pushCached(
-        album: { name: string; artist: string },
-        cached: { id: string},
-        ids: { discogsMasterId?: number | null; discogsReleaseId?: number | null },
-    ) {
-        if (seenAlbumIds.has(cached.id)) {
-            log.warn("Skipping chart album; duplicate found", {
-                name:album.name,
-                artist: album.artist,
-            });
-            return;
-        }
-        seenAlbumIds.add(cached.id);
-        rows.push({ name: album.name, artist: album.artist ,albumId: cached.id });
-        log.info("Cached Discogs album", { billboardName: album.name, albumId: cached.id, ...ids });
-    }
-
-    async function cacheVisual(album: Album): Promise <Album | null> {
+    try {
         const visual = await ensureAlbumVisual(album);
-        if (!visual.dominantColor || !visual.cachedArtworkUrl) return null;
-        return visual;
+        return visual.dominantColor && visual.cachedArtworkUrl ? visual : null;
+    } catch (error) {
+        // Usually a 404: no Cover Art Archive image yet.
+        log.warn("Cover not cached", { name: entry.name, albumId: album.id, error });
+        return null;
+    }
+}
+
+/**
+ * Replace the homepage set with the chart's current top 10.
+ *
+ * Matches each entry to a MusicBrainz release group and caches its cover.
+ * Entries without a match or cover are skipped and the next one is used.
+ * The set is replaced in one transaction, only when 10 albums are ready;
+ * otherwise last week's set stays. Albums prepared by a run that falls short are
+ * kept, so the next run is faster.
+ *
+ * @throws On database errors.
+ */
+export async function refreshBillboardChart() {
+    let chart: ChartEntry[];
+    try {
+        chart = await chartSource.fetchChart(CANDIDATES);
+    } catch (error) {
+        log.error("Chart fetch failed. Keeping the current homepage set", error);
+        return;
     }
 
-    for (const album of chart) {
-        
-        try {
-            const masterId = await searchDiscogsId(album.name, album.artist, "master");
-
-            if (masterId != null) {
-                const master = await getDiscogsMaster(masterId);
-                const cached = await resolveCachedAlbum(master);
-                let visual: Album | null;
-                try {
-                    visual = await cacheVisual(cached);
-                } catch (error) {
-                    log.warn("Skipping chart album; visual cache failed", {
-                        name: album.name, 
-                        artist: album.artist,
-                        error,
-                    });
-                    continue;
-                }
-                if (!visual) {
-                    log.warn("Skipping chart album; artwork was not cached", { name: album.name, artist: album.artist });
-                    continue;
-                }
-                pushCached(album, visual, { discogsMasterId: visual.discogsMasterId})
-                continue;
-            }
-
-            const releaseId = await searchDiscogsId(album.name, album.artist, "release");
-            if (releaseId == null) {
-                log.warn ("Skipping chart album; no Discogs master or release", {
-                    name: album.name,
-                    artist: album.artist,
-                });
-                continue;
-            }
-            const release = await getDiscogsRelease(releaseId);
-
-            if (release.master_id > 0) {
-                const master = await getDiscogsMaster(release.master_id);
-                const cached = await resolveCachedAlbum(master);
-                log.info("Resolved release to master", {
-                    billboardName: album.name,
-                    discogsReleaseId: release.id,
-                    discogsMasterId: master.id,
-                });
-                let visual: Album | null;
-                try {
-                    visual = await cacheVisual(cached);
-                } catch (error) {
-                    log.warn("Skipping chart album; visual cache failed", {
-                        name: album.name, 
-                        artist: album.artist,
-                        error,
-                    });
-                    continue;
-                }
-                if (!visual) {
-                    log.warn("Skipping chart album; artwork was not cached", { name: album.name, artist: album.artist });
-                    continue;
-                }
-                pushCached(album, visual, { discogsMasterId: visual.discogsMasterId });
-                continue;
-            }
-
-            const cached = await ensureReleaseCached(release);
-            let visual: Album | null;
-            try {
-                visual = await cacheVisual(cached);
-            } catch (error) {
-                log.warn("Skipping chart album; visual cache failed", {
-                    name: album.name, 
-                    artist: album.artist,
-                    error,
-                });
-                continue;
-            }
-            if (!visual) {
-                log.warn("Skipping chart album; artwork was not cached", { name: album.name, artist: album.artist });
-                continue;
-            }
-            pushCached(album, visual, { discogsReleaseId: visual.discogsReleaseId });
-        } catch (error) {
-            if (error instanceof DiscogsMasterError && error.status == 429) {
-                log.error("Discogs rate limit. Keeping the current homepage set", error);
-                return;
-            }
-            if (error instanceof DiscogsMasterError) {
-                log.warn("Skipping chart album; master fetch failed", {
-                    name: album.name,
-                    artist: album.artist,
-                    status: error.status,
-                });
-                continue;
-            }
-            throw error;
+    const rows = new Map<string, { name: string; artist: string; albumId: string }>();
+    for (const entry of chart) {
+        const album = await prepareEntry(entry);
+        if (!album) {
+            log.warn("Skipping chart album; no match or cover", { name: entry.name, artist: entry.artist });
+            continue;
         }
+        rows.set(album.id, { name: entry.name, artist: entry.artist, albumId: album.id });
+        if (rows.size === SET_SIZE) break;
     }
 
-    
-
-    if (rows.length === 0) {
-        log.warn("No albums resolved. Keeping the current homepage set");
+    if (rows.size < SET_SIZE) {
+        log.warn("Too few albums ready. Keeping the current homepage set", { ready: rows.size });
         return;
     }
     await prisma.$transaction([
         prisma.billboardAlbum.deleteMany(),
-        prisma.billboardAlbum.createMany({ data: rows}),
+        prisma.billboardAlbum.createMany({ data: [...rows.values()] }),
     ]);
-
-    log.info("Replaced homepage set", { count: rows.length });
+    log.info("Replaced homepage set", { count: rows.size });
 }
-

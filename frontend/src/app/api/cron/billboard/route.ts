@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { refreshBillboardChart } from "@/features/albums/services/refreshBillboardChart";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // MusicBrainz allows one request a second, and often needs retries
 
 export async function GET(req: Request) {
     const secret = process.env.CRON_SECRET;

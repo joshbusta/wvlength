@@ -1,13 +1,16 @@
 import "server-only";
-import { Album } from '../types';
+import type { ChartEntry, ChartSource } from "../types";
+
+// Billboard adds these to titles; MusicBrainz doesn't.
+const TITLE_SUFFIX = / \((EP|Soundtrack)\)$/;
 
 /**
- * Fetches the top Billboard 200 albums from the external API
- * @param limit - Number of albums to return (default: 10)
- * @returns Promise resolving to array of albums
- * @throws Error if API request fails
+ * Billboard 200, through a parse.bot scraper. Personal, non-commercial use only:
+ * switch to `listenBrainzChart` before the app is commercial.
  */
-export async function fetchBillboard200(limit: number = 10): Promise<Album[]> {
+export const billboardChart: ChartSource = { fetchChart };
+
+async function fetchChart(limit: number): Promise<ChartEntry[]> {
   const scraperId = process.env.PARSE_SCRAPER_ID;
   const apiKey = process.env.PARSE_API_KEY;
   if (!scraperId || !apiKey) {
@@ -35,7 +38,7 @@ export async function fetchBillboard200(limit: number = 10): Promise<Album[]> {
 
   return items.slice(0, limit).flatMap((entry) => {
     if (!entry.title || !entry.artist) return [];
-    return [{ name: entry.title, artist: entry.artist }];
+    return [{ name: entry.title.replace(TITLE_SUFFIX, ""), artist: entry.artist }];
   });
 }
 

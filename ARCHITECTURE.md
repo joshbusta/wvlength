@@ -1,6 +1,6 @@
 # Architecture
 
-Next.js 15 app (App Router) in `frontend/`. Postgres via Prisma, artwork in Cloudflare R2. Album metadata from MusicBrainz (Cover Art Archive for art), search from Spotify. Billboard still resolves through Discogs (migration in progress).
+Next.js 15 app (App Router) in `frontend/`. Postgres via Prisma, artwork in Cloudflare R2. Album metadata from MusicBrainz (Cover Art Archive for art), search from Spotify.
 
 ## Modules (`frontend/src/`)
 
@@ -8,7 +8,7 @@ Next.js 15 app (App Router) in `frontend/`. Postgres via Prisma, artwork in Clou
 | --- | --- |
 | `app/` | Routes. Pages (`/`, `/search`, `/album/[id]`, `/album/mb/[mbid]`, `/album/spotify/[spotifyId]`, `/profile`) and API handlers under `app/api/` |
 | `features/albums` | `Album` rows, artwork caching to R2, vinyl color extraction, Billboard set, album page and search UI |
-| `features/discogs` | Discogs API client and field helpers, now used only by Billboard. Stores nothing |
+| `features/discogs` | Discogs API client and field helpers. Unused since the chart moved to MusicBrainz; being removed |
 | `features/spotify` | Spotify album search (Client Credentials token, cached per instance), the search hooks. Stores nothing |
 | `features/musicbrainz` | MusicBrainz client: release-group lookup and search, Spotify barcode → release-group resolution, Cover Art Archive URLs. One rate-limited queue per server instance. Stores nothing |
 | `features/visualizer` | Visual components: `Vinyl`, scroll-synced gradients, homepage visualizer |
@@ -20,7 +20,7 @@ Next.js 15 app (App Router) in `frontend/`. Postgres via Prisma, artwork in Clou
 - **Album page:** `album/[id]/page` (our `Album.id`) → `loadAlbumForPage` (row by id, else 404; never calls MusicBrainz) → `ensureAlbumVisual` (Cover Art Archive download → `prepareAlbumArt` → R2 + `dominantColor`). The page and the reviews API render and write only against the row
 - **Album import:** `/album/{source}/{externalId}` routes create the row, then redirect to `/album/[id]`. `album/mb/[mbid]/page` → `ensureReleaseGroupCached` (DB first; on a miss, MusicBrainz group + tracklist → `Album` row)
 - **Search click:** `album/spotify/[spotifyId]/page` → `Album.spotifyAlbumId` hit → redirect. Miss: Spotify `getAlbum` (UPC) → `resolveReleaseGroupId` (barcode, title-checked, else title + artist search) → `ensureReleaseGroupCached` → remember `spotifyAlbumId` → redirect to `/album/[id]`. No match: "not in our catalog yet" page
-- **Homepage:** cron `/api/cron/billboard` → `refreshBillboardChart` → `BillboardAlbum` rows. `app/page` → `loadBillboardArt` reads the stored colors
+- **Homepage:** weekly cron `/api/cron/billboard` → `refreshBillboardChart` → `ChartSource` (Billboard 200; `listenBrainzChart` is the unscheduled replacement) → match to a MusicBrainz release group → `Album` row + cover → `BillboardAlbum` rows. `app/page` → `loadBillboardArt` reads the stored colors
 - **Search:** `search/page` → `loadBillboardArt` (shuffled; these are the colors shown before results). Then `AlbumSearch` → `useAlbumSearch` → `/api/spotify?q=` → `searchAlbums` (10 results). Rows link to `/album/spotify/[id]` (see Search click). Separately, `useThumbColors` sends each result's 300px cover to `/api/thumb-color` → `getThumbColor`. The colors feed the row vinyls and `SearchGradient` (one blob per row, colors morph through the registered `--blob-color` property)
 
 ## Key decisions
